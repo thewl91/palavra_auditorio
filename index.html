@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>QUAL É A PALAVRA? - TV &amp; Palco (Firebase + ESP32)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase Realtime Database (projeto golagolwl — mesmo do Game Show) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+  <!-- Fonte Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+    * {
+      font-family: 'Montserrat', sans-serif;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background: radial-gradient(circle at 50% 0%, #2e1065 0%, #0f0722 55%, #05020d 100%);
+      color: #ffffff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    /* Efeito de luzes de estúdio de TV */
+    .stage-lights {
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(234, 179, 8, 0.16) 0%, transparent 40%),
+        radial-gradient(circle at 85% 15%, rgba(59, 130, 246, 0.18) 0%, transparent 40%),
+        radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.18) 0%, transparent 50%);
+    }
+    .gold-gradient {
+      background: linear-gradient(135deg, #fde047 0%, #eab308 45%, #ca8a04 100%);
+    }
+    .tv-card {
+      background: rgba(17, 12, 46, 0.85);
+      backdrop-filter: blur(12px);
+      border: 2px solid rgba(250, 204, 21, 0.35);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.65), inset 0 0 20px rgba(168, 85, 247, 0.15);
+    }
+    .buzzer-pulse-p1 {
+      animation: pulseP1 0.8s infinite alternate;
+      box-shadow: 0 0 40px #ef4444, inset 0 0 20px #fca5a5;
+    }
+    .buzzer-pulse-p2 {
+      animation: pulseP2 0.8s infinite alternate;
+      box-shadow: 0 0 40px #3b82f6, inset 0 0 20px #93c5fd;
+    }
+    @keyframes pulseP1 {
+      from { transform: scale(1); box-shadow: 0 0 25px #ef4444; }
+      to { transform: scale(1.04); box-shadow: 0 0 55px #f87171; }
+    }
+    @keyframes pulseP2 {
+      from { transform: scale(1); box-shadow: 0 0 25px #3b82f6; }
+      to { transform: scale(1.04); box-shadow: 0 0 55px #60a5fa; }
+    }
+    /* Faixa de quem apertou no topo do palco (não cobre a pergunta) */
+    .buzz-overlay-pop {
+      animation: buzzPop 0.9s ease-in-out infinite alternate;
+    }
+    @keyframes buzzPop {
+      from { transform: scale(0.94); }
+      to { transform: scale(1.04); }
+    }
+    /* Flash rápido no meio da tela: aparece e some sozinho (~2s) */
+    @keyframes buzzFlashPop {
+      0% { transform: scale(0.7); opacity: 0; }
+      12% { transform: scale(1.06); opacity: 1; }
+      20% { transform: scale(1); opacity: 1; }
+      80% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(1); opacity: 0; }
+    }
+    .equalizer-bar {
+      animation: eqBounce 0.45s ease-in-out infinite alternate;
+    }
+    @keyframes eqBounce {
+      0% { transform: scaleY(0.2); }
+      100% { transform: scaleY(1); }
+    }
+    /* Scrollbar estilizada */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f0722; }
+    ::-webkit-scrollbar-thumb { background: #6b21a8; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #eab308; }
+    /* ===== TV (PALCO): tudo cabe numa só tela, sem precisar rolar =====
+       Ativo só no modo palco/TV (body.tv-fit). O placar, a pergunta, as
+       opções e os botões encolhem o suficiente para caber em TVs 720p/768p;
+       em telas altas o flex espalha o conteúdo. No celular do apresentador
+       e no modo tela única nada muda (continua rolando normal). */
+    body.tv-fit { height: 100dvh; overflow: hidden; }
+    body.tv-fit #main-app { height: 100dvh; min-height: 0; }
+    body.tv-fit #main-app > section { padding-top: 0.375rem !important; }
+    body.tv-fit #main-app > section .grid { gap: 0.5rem !important; }
+    body.tv-fit #card-player-1, body.tv-fit #card-player-2 { padding: 0.5rem 0.75rem !important; }
+    body.tv-fit #p1-avatar, body.tv-fit #p2-avatar { font-size: 1.5rem !important; padding: 0.25rem !important; }
+    body.tv-fit #p1-name-display, body.tv-fit #p2-name-display { font-size: 1.125rem !important; }
+    body.tv-fit #p1-score-display, body.tv-fit #p2-score-display { font-size: 1.75rem !important; }
+    body.tv-fit main { flex: 1 1 auto !important; min-height: 0 !important; padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; gap: 0.5rem !important; }
+    body.tv-fit #stage-tv-view { min-height: 0 !important; padding: 0.75rem 1rem !important; }
+    body.tv-fit #stage-tv-view > div:first-child { padding-bottom: 0.5rem !important; }
+    body.tv-fit #stage-timer-box { padding: 0.25rem 0.75rem !important; }
+    body.tv-fit #stage-timer-value { font-size: 1.75rem !important; }
+    body.tv-fit #stage-content-area { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+    body.tv-fit #stage-quiz-panel > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem !important; }
+    body.tv-fit #stage-quiz-panel > div:first-child { padding: 0.75rem 1rem !important; }
+    body.tv-fit #tv-question-text { font-size: clamp(1.25rem, 2vh + 1.2vw, 1.9rem) !important; line-height: 1.25 !important; }
+    body.tv-fit #tv-options-grid { gap: 0.5rem !important; }
+    body.tv-fit #tv-options-grid > div { padding: 0.5rem 0.75rem !important; gap: 0.5rem !important; }
+    body.tv-fit #tv-options-grid > div > span:first-child { width: 2rem !important; height: 2rem !important; font-size: 1rem !important; }
+    body.tv-fit #tv-options-grid > div > span:nth-child(2) { font-size: clamp(1rem, 1.6vh + 0.8vw, 1.35rem) !important; }
+    body.tv-fit #stage-timeup-banner { padding: 0.5rem 1rem !important; }
+    body.tv-fit #stage-timeup-banner > div { font-size: clamp(1.25rem, 2.4vh + 1vw, 2rem) !important; }
+    body.tv-fit #stage-buzz-overlay { margin-top: 0.5rem !important; }
+    body.tv-fit #stage-buzz-card { padding: 0.375rem 0.75rem !important; }
+    body.tv-fit #stage-buzz-avatar { font-size: 2rem !important; }
+    body.tv-fit #stage-buzz-name { font-size: 1.25rem !important; }
+    body.tv-fit #stage-buzz-action { font-size: 1rem !important; }
+    body.tv-fit #stage-tv-view > div:last-child { padding-top: 0.5rem !important; gap: 0.5rem !important; }
+    body.tv-fit #stage-tv-view > div:last-child button { padding: 0.5rem 1rem !important; }
+    body.tv-fit #stage-music-panel > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem !important; }
+    body.tv-fit #tv-music-status-title { font-size: clamp(1.5rem, 3.5vh + 1vw, 2.5rem) !important; line-height: 1.15 !important; }
+    body.tv-fit #music-visualizer { height: 4rem !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+    body.tv-fit #tv-music-reveal-box { padding: 0.75rem 1rem !important; }
+    body.tv-fit #tv-music-reveal-title { font-size: clamp(1.25rem, 3vh + 1vw, 2rem) !important; line-height: 1.2 !important; }
+    body.tv-fit #tv-distortion-badge { padding: 0.5rem 1rem !important; font-size: 1rem !important; }
+    body.tv-fit #stage-victory-panel > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem !important; }
+    body.tv-fit #stage-victory-panel { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+    /* Pódio em telas de TV: troféu, título e cartões encolhem para o
+       resultado final caber na tela com o placar e os botões */
+    body.tv-fit #stage-victory-panel > div:first-child { font-size: clamp(2rem, 7vh, 3.5rem) !important; line-height: 1 !important; }
+    body.tv-fit #stage-victory-panel > div:nth-child(2) { font-size: 0.8rem !important; }
+    body.tv-fit #victory-winner-title { font-size: clamp(1.5rem, 4.5vh + 1.2vw, 2.75rem) !important; line-height: 1.1 !important; }
+    body.tv-fit #victory-subtitle { font-size: clamp(0.9rem, 2vh + 0.5vw, 1.25rem) !important; }
+    body.tv-fit #stage-victory-panel .grid > div { padding: 0.5rem 0.75rem !important; }
+    body.tv-fit #final-p1-score, body.tv-fit #final-p2-score { font-size: clamp(1.25rem, 3vh + 0.5vw, 1.75rem) !important; }
+    body.tv-fit #lobby-qr-box { padding: 0.75rem !important; }
+    /* Telas bem baixas (ex.: 600px): aperta mais um pouco para a faixa
+       de quem apertou e o banner APERTEM caberem junto com os botões */
+    @media (max-height: 650px) {
+      body.tv-fit #tv-question-text { font-size: clamp(1.1rem, 2vh + 1vw, 1.5rem) !important; }
+      body.tv-fit #tv-options-grid > div { padding: 0.375rem 0.5rem !important; }
+      body.tv-fit #tv-options-grid > div > span:nth-child(2) { font-size: 1rem !important; }
+      body.tv-fit #stage-timer-value { font-size: 1.5rem !important; }
+      body.tv-fit #p1-score-display, body.tv-fit #p2-score-display { font-size: 1.5rem !important; }
+      body.tv-fit #stage-tv-view > div:last-child button { padding: 0.375rem 0.75rem !important; }
+      body.tv-fit #stage-buzz-card { padding: 0.25rem 0.75rem !important; }
+      body.tv-fit #stage-buzz-avatar { font-size: 1.75rem !important; }
+      body.tv-fit #stage-buzz-name { font-size: 1.125rem !important; }
+      body.tv-fit #stage-buzz-action { font-size: 0.95rem !important; }
+      body.tv-fit #stage-timeup-banner { padding: 0.375rem 0.75rem !important; }
+      /* Música em telas baixas: o título, o equalizador e a revelação
+         encolhem para o nome da música caber na tela com os botões */
+      body.tv-fit #tv-music-status-title { font-size: clamp(1.25rem, 3vh + 0.8vw, 1.75rem) !important; }
+      body.tv-fit #music-visualizer { height: 3rem !important; }
+      body.tv-fit #stage-music-panel > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem !important; }
+      body.tv-fit #tv-music-reveal-box { padding: 0.5rem 0.75rem !important; }
+      body.tv-fit #tv-music-reveal-title { font-size: 1.25rem !important; }
+      /* Últimos 10px em telas baixas com a faixa de quem apertou visível:
+         aperta os respiros do palco para os botões do rodapé caberem */
+      body.tv-fit #stage-content-area { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
+      body.tv-fit #stage-tv-view { padding: 0.5rem 0.75rem !important; }
+      body.tv-fit #stage-tv-view > div:last-child button { padding: 0.25rem 0.5rem !important; }
+      /* Pódio em telas bem baixas: encolhe mais para os cartões caberem */
+      body.tv-fit #stage-victory-panel > div:first-child { font-size: 2rem !important; }
+      body.tv-fit #victory-winner-title { font-size: clamp(1.4rem, 4vh + 1vw, 2rem) !important; }
+      body.tv-fit #stage-victory-panel .grid > div { padding: 0.375rem 0.5rem !important; }
+    }
+    /* Atalhos do total por rodada: o total da rodada atual fica amarelo */
+    .preset-btn[data-active="true"] { background-color: #eab308 !important; color: #000 !important; border-color: #facc15 !important; }
+    /* Botões com resposta tátil: afundam e clareiam ao tocar, com volta elástica */
+    button { -webkit-tap-highlight-color: transparent; transition: transform .14s cubic-bezier(.34, 1.56, .64, 1), filter .14s ease; }
+    button:active { transform: scale(.88); filter: brightness(1.4); }
+    /* Logo da tela inicial se mexendo: flutua e brilha sem parar */
+    @keyframes logoFloat {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-10px) scale(1.05); }
+    }
+    .wl-logo-float { animation: logoFloat 2.8s ease-in-out infinite; }
+    .wl-logo-bg { background-image: url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAEAAQADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD7JooooAKKKKBhRRRQIKKKKACiiigAooooGFFFFAgoooPHWgAooHI4o+tABQaKKACig0UAFFFFABQaKKACiiigAooooAKKKKACiiigAooooGFFFFAgooooAKKOMEk4FFABRXLeIvHvh3RmeE3RvbpesFqA5B9z91fxNed+Jfi3q/kvLbJY6NaL1nncOwHuzYQfka8XG8QYDBvlnO8uy1Z7GDyHG4pcyjyx7y0X+f3I9t7ZNZl9r+h2ORd6vp8LD+GS5UH8s5r498Y/HHw9uddQ8WX2sOOsdpulQfltj/WuCn+NkE0hj0HwleXjE8GSYA/98xqx/WuJZzmGI/3bCO3eT5fwf+Z3f2Rl1D/eMUr9oq/4/wDAPuG78deHSSqeKNOh90iaU/n0/Suc1y/0jW0aOL4xazpZbobNLeID/vqEn9a+OLr4m/EVlL2/ghYE/vPY3T/rwKx5Pi/43hfbc2WkQH+7JaSp/NxWka+ePelBfN/5kulkS0VSp9y/yPq3UPhb4j1lj/YH7S3ijzD91HuUkyfpG6fyriPFnwy/ag8OI11oXxL1PxDCgztivmEuP+ucoOfoCa8Utfi9rcjA3elaM/oVeaP9cNXZ+F/jt4msSo05NSi2/wDLK0vo7tT/ANsnwf0rohjMwX8ah84yT/Bk/Ucrn/BxOvacWvxV/wAijb/tCfHXwpfyWGtaibqSBtssGoWEYkU+hwoYfjXovg79saQskPirw3CnZprVmUfXHzfyFc74v+MHw9+I+m/2L8TtMNjqCApba3aWrQ3dox6F4m++meqhiD2AODXzN4lhOka5dWEOo2eoRwyFUubV98M69VdT1wRg4OCOh5FenQquor/mrP7meXjMKqDsmn6NSX3r8nqfpt4H+MngXxbaefY6osIUAuZCCif7zqSF/wCBba9AgmiuIUnglSWJxuR0YMrD1BHBr8hNK1m+0/UYr/TLu50++jP7ue2lZJFPsy8/hX1V8Iviz8RbPRT/AGp4C8X3VwoDR6roujyBLgf9N4Coikb/AG1Cse5zzXQcVj7U6mivGvAf7QPhLVtSi0LxLK/h3WJMBI9Rt3s95PbbLyp9gWH+12r2RWVlBUggjII70CFooooAKKKKACiiigYUUUCgQUUUUAFFFFABRRWJ4q8T6f4fhQT7p7uXiC1i5kkPbjsM9/yzWVevToQdSq7JGtGjUrzUKau2bMskcMTSyuscajLMxwAPUmsOPXptUkMfh62FzEDhr6bK26n/AGf4pD9MD3rD/s271OL+2fHV1HbWKENFpqviJPTzP77e3/6qr+LvEsNvoc95d6hF4c0C2T97O7iKRk7DP/LMHsB8x7Yrxq2Zy6pxT2X238tor11fkz0qeChF2upPq/sr/wCSfpp6o09a8RafosjQzTza1qqjJgjwFj/3v4Yx9ct9a8g+LHxRg0u2LeLvEEGmQOMx6daMS8o/3R87/U4WvMPEnxY17xlLc6L8JNOj0vRbYkXfiK/AijiHdhu4U+7bnPXArhrO7+GfhK7fUrp7v4i+JHYGS8uc/Zg+f4d+dxz3w59MV5OJpYvGv2dSTjH+SHxP/FJ7fPfsejQrUMKuekk3/NLb/t1L9Nu500Piz4ieOv3Xw88J/wBmaYThdU1IKq49VB+T8t5rRj+BFrOP7X+KXj2/1NhyY4ZBDCvsJJc8f7qLXn3ij40eOdTUpaX9tokBYxiKyiO9AOMGRgfm9lxXmGsavdajcm51K9udRlJGTdyvK2eTn5s/l/8AqrsweTVqEbUFGl5pc0vm2cuKzKnWd6spVP8AyWPySPpgXnwH8IsItNs/CxnT/ltcN/aM3HfLbwD9AKjuvjp4TgXyrTX7uOIcBbOzkiQD2Cqor568I+EPFXi5jF4e0W4vI4yBJNgLFEeweVsKPxOfau4tf2fvFkiCTUNZ0a0GOURpZyPqUTb+Roq5BTqu9fEVJP10+5I2w+bVKH8GhBeq/Vs70/GzwjK3z65qmfVoZjVq3+JvgXVx5EniO3YNwUvEdQf+/gxXlep/CrVLCJo7PU/D9yV6hJnidvbDg5/OvPfEWm6jpF59l1awe1kYZTdgqw9iODXJDhvL6kuWnWmpetn9zSZ6U+IsyhT9pUoxcO9rr702j3zxh4N8FazZNe2SwWUrDK3Wnsuw/VR8jfhg+9eFeIrO40a/ezuZlcLzHIvR17MP8O1Zel6pf6XcmTTrqSHP31DfIw/2h0P416H4N8AeLvFDLqaWIXzORqGqLiKMf9MoiMt9SMe3evTwtKeUxbxWIvT6c2/9f1Y87HYjDZrCKw2G5avXl2t/Xl8zlLGy1i/tI5NR1JLHS34WbUGJDD/pmmC7/wDABj1IrRsG8D6Q4ZdHuvEUy9ZNRnNrbn6QwnefxkH0r1CH4aeANOma48ZePE1C9PEge/jgGfTGS/6it63+Gvwq1mwKaL5U20fNNY6ozyD6gsw/MVlPivAxd7S5f5uV2/Gz/Awp8PYuponG/bmVzyYfFfV9Lyvh6DSNAz0GjaXFbuP+2zBpT9dxrc8H6d8VPiBbPrkmvan9jjJ2TXEr3DPg9t5IxnI7dDjpXMfE/wAB33hK82yMZ7CYMbS5C4LEAnYwHRv0PUe31T8EdQn0fwDpsFjaW93ptzawloZAeuwDcrDkHn3qM5zulQwsK1GStPaVrpfL+ra6HTlGVSlXqRxEdYW929r3fdeXnrpqeL6t4/8AEnhS3XRPGdzpnifTG5bTdTttzlemVByo+o2H0YV1vgX4nXvhrTBf/DXXLqfS4IjPdeGb52uxbRLyz2+4h2jXq0YZZEHzZkUEjy3wj498KWX7QN/4p+IPhs61pMlxcxtaPGs/kZO2MiN8K+wDGD656iuV1PxJYwfE7UPEfgizn0TS21EzabCGAe1GSUxjIB68cjBxyK9zBU6kKMfayu7a9vkeRmFelWrSdGHKumrb+bP0H+Dvxy8NePPsen3WzSdZu0LWsLS74L4L9428uBuI7xsFkXuuOa9Yr8zWuLSyli1y2tpD4Y1mQNqNnYEiXR79ek9v3Qg/vI+gKl4j0zX2p+zL8Rrzxh4buND8RXcFz4i0YIJbqI/JqNs4zDdp6hwMH0YHIBOB2Hnnr1FFFAwooooAKBRR2oEFFFFABRRXP+OvEaeHdKDxR+ff3LeVZ24GTI59uuBn+Q71jXrww9N1KjskbUKE69RU6au2VfG/iv8Ash4tK0uH7ZrV1xDAozsz/E39B/SufA07wUo1fX5jqvie9BaOINlh/u/3VHQv+A9KxtW1eD4eWYur3ZqvjjWAWjhZs+XnqSeyDue+MDgV458TPH0Hg3Sptb1u6Op67fE+WjNhp3HYf3Il/wA8mviMxzGt7aNo81eXwQ6Q830cvwj959jg8vowoSblakvil1n5LtD8Zfl2fxP+KuneGLM+IPFN55922fsGnwnq3pGp6Ad5G/wFfKXj74iav491VdT8ZTPLZQNvsdCtpTHCg7GRuo92++3baOa4XxNr+q+J9cm1rW7pri5lP0VFHRVH8KjsP61N4Z0DxD4q1I6d4d0u61G5xudYl+VB/edj8qD3YgV7+V5M8NHnry5qkt3/AJf57+h89j8xVaXLSjaC2X9fl+ZoeIPFF/qkMMFzMkdjb8W+nWy+VbQc/wAMY4z/ALRyT3JrDl1J1ULESoBUntkgnrz/AF/nXuPhX9n+wt41uvHHiRtx5NlpOGx7NO42j/gKt9a72w0z4V+FEA03wlonmpz5+oKb2Un1/e5UH6KK9yFONNcsVZHmSlKbvLU+SBJdXL7IleV9oHyKWOPwrf8AAXh0ax450PR9cafS7C9u0jnuHiK7Is5cjI5OM/jivpnVPi81pAYdM1Q2SLwFtESBfwCACvFfij4qu/Ek0F5Nqc095ay+bbmSTdhu/wCeB+VKom4tR3NKKipxc9r6+h6Bo3xh0yO+v9N0HSoreK1Ji0OxHy29tGCR83dpGIDO/LMc8gAV558Qr74iarLNcaxf3d4VVpms42aIRoOrLEAAyDuV3EdT61zV3osl1Yy+KfD4MkMZzqNpH/rbFiepHUxk8hhwOhxXeeDviRpupaVBo/itZhPbOGstTgbbNC4+62eoYeo4I4IPfOhVhUj7vTRrqn5/15lYqlOnP3tU9n0a8v602ep5KYb65TeLFtmM+YRhfru6VuaJoHirW7AWcgkisWdSkt+5SND6pu+YnthQa6Dx74fSR5PEOglIpUzJeQWnyJIve5hUfdH/AD0jH3Ccr8h+TqvCPw7+KAs4dWttDcpLGssd1KTOZEIyCpUPkYpVU3ZNpfLX5F0JqKbgn566fPQ7L4PfB3QbKSO8kt/7YvlI/wBIul2QRH/YQ5yfc5P0r32z+Guj6oudYaC7DdY5EaRP++WO39K+eBc/EnRVH9p6pdWaJ03edbr+bRKv611Xg/4i+KI5Rs1uW6VfvbJ47lV+u0tj9K51hsNCftZK8u71fy7eisjX22IqR9nB2j2Wi+ff53PbZfgh4GuLbyk8O+HHH92TSIlz+KjNeSfFL9nLSdAhsvGPhfw/fvJp0zPq2m6VePFLcW5H+stTk7ZI+oTow7Z6+reEviaZRGup26lWHE0Hf3Kn+h/CvStK1uzv4BLbTxzIe6np9R2rsjUhVWjucs6NWi9VY8Q0T4Y+HPH3w6S403xR/wAJLpV2ga1upYlS4Rh2k24XzUPX5VPUEevH+DJrv4KLL4Q+Itow0d5SdG15FJtdpP8AqJj1icZ43cEcZwAa9n8RfDqe11+58XfDXWI/DOv3B33ttJGZNN1Nv+niEYKv/wBNUw3JzmqN58RtOhtzo3xg8Lz+FJZR5RvZR9p0q4zx8tyowueu2ULj3ryK+RYWdOVOMbJ626J90tk/wZ2RzXEOSc5Xa0v1t2fdHxT8d/h5JF4svfEXhVE1LRdTnNwj20iuIHkOWU4P3dxJDdMHBxiuU1nRrLStFg0eO5hu9SEnn3k1uweKFioCxhxwxA5OPWvrzx9+zTo/iOD+3fh3rGiCOZS6RvawywSe6yKpH9K+ffHHwc+K3h+QjVvDV7cxJwktoBLFj/Z2cD6cV0YXDV4RhCrO6j5Wv2vq191h1MTRSm6cNZK297d7KyevnfS5wnhzXtQ0OaRoPLYSLtlhlXdG/cZHcZ/yDyPefgbqfhPxFqln/wAI54kl8E+N7dm+yQ3BDQyljlkQnCyxOeWibDZ5X5vmPzzeRS2sxgu4JIJlODHKhRh+B5qpcLG68g5HII6ivTPLP0z8LfEaaLWLfwt8QdNj8OeIZm2WsiyFtP1I/wDTvMf4v+mT4cf7XWvRK/ODw18YvENjps3gTxt9n13TpEURS3w84lNoKKWP31IIKv8AeXjB9PoP9m742R3GrWng3WL+a7sbqQW+mXV1LvntpiCUtpXPMiOFby5D82VKNk7WIB9OUUUUDCiiigQUUUUANmkSGF5pXCRopZmPQADJJrxrxb4xsPD+nXPxM11PNkk3W/hzT2+847SY689c+h45K16H48mhksF0y4nW3s5lebUJi2BFaRjdISe27hfoT6V8o33iKf4o/FK48QSxGLw/oZEGmWxGFVuqDHTIXDt/tMg/hr57OsXGhF1J/DDVLvLp92lvNrsfR5LhHV92O89H/h7fOzv/AHU+5Z1TXJNG0rUvHfjW5MuqXC75R/EufuQIPXoOOPwWvlHxr4l1Lxb4huNZ1N8vIcRxg/LFGPuovsP1OT3rsv2gvGh8R+Jzo9lNu0zTGKLtPEs3R39wPuj6E96zvAeh6Tp+nDxd4sZUsEfFlasu43Tjvt/iUenQnrx15sgy/wCr03jcT/Fqfgnsl59+vQ1zrHPFVfqtD4Ifc2t32svuNL4Z/DGTW4odY8QyS2mlt80NvHxcXY9RkfIh/vEEnsD1Hpup/ELwl4N0v+xNNktrK3jORYacnmMG9XOcFvd2LV434x+IOu+JJntrMyWNi52+TEx8yXsN7Dk5/ujA9q93/Z9/ZLvtcht/EPxLNxpmnuA8OkRnZczDqDK3/LIH+6Pm9dtfQ/vanXlX4/5L8fU8N+xpdOZ/h/m/w9DhNL8eeLPG2r/2V4J8FXes3R7Ss820f3mWPaqD3Y4969i8F/AP4zauI7jxJ4l8PeEoW5NvZadFc3C+xONoP/AzX1N4T8M+H/Cmjx6R4b0iz0qxj6Q20QQE+p7sfc5Na9NYan9pX9dfzM3iqnR29NPyPF9G/Z9023RW1Xx14w1KUdQLiG3j/BUjz+tbJ+BXw/lGLuzvL09zc3PmE/mK9PNI7KiF3YKoGSScACm8LQe8F9yBYuvHVTf3s8YuP2afhwmoLqejJqmh36Z2z2NyB16gqylWU9wRg14L+1B+znYeEPC1x420TU7eOO3Ki6iZRCHLHAKoMjJJHC469K+p/EHxi+GGh280t7440R2iyDFbXS3EpI/hCR7mJ9gK+Svjv8U9a+Lviez0Pw9pF1NYQOZNP0zbmSV8Y+0TgcDA+6uflB5OTXNVoUaclOOjXW/Tz6WO2hiMRVThPWL6NLfy638/v7Hj/h241Kzt7W4eZo7mJhJCw4KEdD9f6cetep/C/wCM3iLwIHXSIzJYREvc6agL2xzyzrF96E9yYiF7lDWDqvwH+ISaX/adzqMH9ruu9NNw6u4HO1Wxs3einGenWud8L+G7zxf4o059O1X+x76TT2dZFidsTRMEYHbyOCCTg/SuiOJg0328n+RzSwVRSt381+Z9j+C/2pvhjrkC/wBq3lxodxjLCaNpovweMEj/AIEq0y++IP7O3j/VDY6lBpt8XkEa6lcaTJDHuJwMXJVSnJxuJA96+S9Y0mPwvq0miePvCFvFdyoZI7m3zEbjPHnQSpjnuUII9gcg2PDvwz+JGv2Aj8F2q65pV+rRLfJlAqN8pWQkYUjPPNH1iP2tns+j/rsSsJOV+Xdbrqv+B5n19q3wMWxEk3gXxPeaZnJ/s/VAb+zf2yxEyfVX49K5ua08TeFbn/idWdxojg4F7E7XWnSfSZV3xZ9JkA/2jXungnTLrRfBui6PfXP2q6sdPgtpp858x0jVWbJ9SDWvUVMHTlrH3X3RrRx9Wn7s/eXZnjll4v8AEVhapcXWnPe2pGRdWpEsbD13JlT+ladn8TPD93G1vdzLGrjbIkyZVh6Ecgj611+p+C/DV/I0zaatrO3Weyke2kJ9S0ZUn8a5XWPhKt0CbLxn4ggPZLtLa+T/AMjRFv8Ax6s6UMVTdm00a1amCqq6Ti/wOe/4Qz4eXN1JqfhS4uvCt/Kdz3Phu/NoHPq8IzC//AkqzHdfFTQ8/YPFvh7xVbD/AJZa1YtZXBHp51vlCfcxis7UPgr4o+9aeKvDNwewuvDjRN/31BcL+grPPwt+K1ucWl94QkUdNt/qNvn8MyCuyMpdUcE4w+zIu694r0vVITB8QvgrdTxnhriygttXgHv8hEo/74zXnGr+Cf2YPE0jRWd8nhq8PHki8m0+QH/rlcjH4AV2svw/+NLHb5XhVh2P9v3J/nbE1V1L4Q/F7WoTb6hqng6GBuqST3V2B/wEogNXczsu55b4l/Zx0ybTdmg/EJ5LNMmFLyyjnwM52rJG2QM9gMe1cd4K+F2s6d8S9E8PWevQ6jrF5e20pt7SNwbS3inSV7mUt9wKEwO5Lce/vWk/slWM19HeeI/FzLhtzQ6DpyaeG9i5Z2I/AV7l8PPh74Q8A2Mlr4X0aGzabBuLhiZLi4PrJKxLN9CcDPAFAjqqKKKACiiigAoFFDEAEk4A6k9qAPnL9s3xoNB0BvD9tN/pOpRCa8weUtIydsf/AAOTP1CkV4ZrWqP4B+EPlxyBdUlj2sR1+1T5Zz/wEZH/AAAVF8bPEX/Ca/FuGWVt1rf6qgVfS1iPyD8VXd9XNa1j4Y8K/FHx5Y+B/EfiW+0O+mhe8sPJijeO5ckgxnceH2qSvYjd3xn5HF01mOLpU38N236R2+93PtqD/s3BVKn2lFL/ALelv9ytY+a9Ht7eW5M9+X+xwjfMFOGcdkB9WPGewye1XNWvtQ8RaiLi5wsaKI4YYx+7hjHCog7D9T35r6ef9mn4dWt3PZX/AI91+wmt2PnLc2MKKuO+ckdOc56Guu+FHwk+DfhnxZZa4vj2LXDYv5kVrcIip5o+65x12nkD1APavZWPw9SV4TTtp6d/meFHB1YxtKDXXZ69vkX/ANkv9nm18LWtp438aWKy6/IolsbKZcrYKejsD1mI/wC+P97OPpysC68X+HoIBKNY05lPTM4Fc7ffFTQrdysd3ps2P+nzb+pXA/GrqZrhKOjn9yb/ACucsMBiq7vGD/L8z0Gisbwn4k03xLZS3OnuwaCUw3EL4DxOADg44wQQQRwQQRWzXoQnGcVKL0Zx1KcqcnCas0FeC/tr6rf2vwxGnWU0iR3T+ZcxoSPPhRl8xDjqMNkj0yegNe9VieM/C+j+LtGbS9ZgZ4w3mRSRtskhcAgOjdjgkehBIIIJFZ14SnBqL1NsJUhTrKU1p/X5H596NNoUum/a9R1m2ihjXIiDAMo/urGOnpgCvpT9hjwxpMHw4uvFLabjVb/UJ42uZRl2iQgKFPYZz07g0t5+zf8ADnRbv7bqV7cTRsSfKMccZIHJJI+UD3Ciuw8O/FH4f6JYWehaBJpp0+1VUjisL1JWiizy+0csBncT16nmvJp4qFGq1iHa3z++17fOx7eIoqvSUcL7zfa6/O135I9F13RrTUbRkaBPMHzIcdx0r4B8N+IbTw38fL7xHY2s17oOm+IrkzpbxGUfZZcpMVxnIGdw/wB2vtL9oCTULj4Oa7Hod0Ypry18mO4jfG1ZBgEMOgOQM+jZr4B8FeOrvwaoghX7JdW4MbJImGUjg5B716r5HVt1S/P/AIY8dRqxo36N/l/w59lftR6F4W8Y/s6apr1j9n1KOwtP7Q0q7tWDgEEDKsOqkE5FfG/w88U2OhQm+hvL2z1AoM3FndyW8iOO+VIBI/2gQe4Ir6K/YS1bUvEyePdOvrYSeGriWOZIGTESyyhxKqjoA4AJA78966rxZ+yd4J17XG1Bb2WyjdtzpFDh2+pDBSffbk98miUnB3jG9+1v1aJhTjNWqTUWu6e3yTO5/Zf8faj8RfhHZa5rG19Rhnls7mZUCLO0ZGJNo4BZSpIHGc4wOK9QrlfDOjeGPhn4NsfD2kQrZ6faqVhjLZeRiSzOx7kkkk9K5S9+PHgO1dkbXtEJBxxqsR/lmoqY2jTlyyevZJv8rip4SrUV4LT5L8z1WivFLj9pP4fxEhdW0hyPTU1/+Jq9oHxz0fXb3TrfSrG3uxqM0kNvJFqCspaNC7k/LwFAGSe7D1rN5jh1u3/4DL/I2jluIkm0lp/ej/meu0CvIpfjx4bTpHC/f5bkn+SVVk/aD8PJ0sN30nb/AON1LzPDrfm/8An/APIhHLa8tuX/AMCj/mez0V5r4A+LVj4y8RwaPpembxJA1w9xHdrIkcY7nC8knAx6mvSq6cPiaeIjzU3pts1+djHFYOrhZKFVWbV909H6NhRRRW5zBRRRQMKKKBQIK5L4w6s2i/DXW7yJtszWxt4T3DykRgj6bs/hXW15L+1HeGHwLZ2inme9DH3CIzf+hba48wrexw05romehlOH+s42lS7tfduz4g1S6X/hZdljOyF41UZ4Ad8D/wAdUVhfFu9u9O+JEdzZ3Elvc2cFpJBLExVo32LIGU9iCc0niy4Nt40vps4+zSREf8AUGpfjxbbPHNvcAYS70u0mQjuPLCfzQ15+X0FGVOf9z/J/qevnOIclVp9qn6SX6H1p4F8YW3xq+Fw8QwiJPFmjxiDW7VB/r1wcSqPRgCR6YZewryjUlbR9T+wo7pbyktaDPAP8Sf1Fcr+xq2sad481HxDpc7olhaLHNDn93cCRx+7f2wjEHsQD2r2r45+FtO1XShrej5/sy+PmRlRhrS4BOVI7EHPH1HpXn5hSjgMasVFe5PSS/X1X9dTryibx+EeCk/fWsH5/yv16f8Mef/2lcbdvmN+dVZ7l5FZZDuVgQQe49K5iw1m43y2V8Al7bHZKP73o49jVt9RQjk19HTw9JpSjsz5uriq8ZOE200ei/APx/ceCvFy2N9NJLZ+TtYklmuLNT+skBOR3MZIr7Tt5oriCOeCRJYpFDo6HKspGQQe4Ir81L2+lLxT2s5t7u3kE1tMOscg6H3HUEdwSK+s/2VPiNBrWjReHLk+UcP8AYY2bJhZBma1z/sZ3p6xt/s1vGCgrI5alR1HeW573VbVL6203T5r67k8uGFSzH+g9z0qzXz5+0j8TbbS9OmS3kSWG1fy4I93F1c//ABC8k/j6iuDM8a8LSXs1epLSK7v/ACW78jqwOEWIqPndoR1k+y/zeyPLf2pPitd3SzeHrK4MdzeL/pQQ/wCotz0iz6t39vrXzjpmqXmmahBf2UxhuIHDxuOxH8wehHcGpdTubvUb+e+vZWmuJ5DJJI3VmPU1SaI1GBy1UKPLUfNJ6yfdvf5foa4nMHUqXprlitl2X+Z93/szfEjTfGXhhPDmpCKSOeN44oJfmCkD95bNnqAMsnqhI/hrY8R/s5eANb1U31ylzgkfu2WOQqB0UOylsfUnFfD3w08U3HhLxFHdLPNDayOnntEfnjKnKSr/ALSHkeoyO9foz8LPGNv4x8NR3m6EX0AWO7SNsruIysieqOPmU+5HUGtoYOHKqc1dLZ9bdr+Q55jVTdWm7OXxLRq/ez01/O5oeCPCWgeC9CTRfDmnx2VorF2C/edz1Zj3PA/LA4rYup4ra2kuJ5FjijUs7HoAKkrxb9ov4h2mg6Rc2iyB47bBnVW5mmP3IR+PJ9Pwqcfi44KheKu3pFd29l/n5GOEw88bX956byfZdX/l5njn7XHxYneCXw/pc7JdahGVk2nBt7U8Y9mk5/DPtXyY8JPOK6nWp73W9VudU1CQzXVzIZJGPqew9ABgAegFUzp7thVQlicAAcmowFD6tT993m9ZPu/8uiNcZUdefuK0Vol5f5mVo+k3Oq6lDY22BJKwUMTwvufYAEn2Br2LwHqEdrDqOpWDPHYWdl/ZOkA8EiQnzJv95wJHP1Wuf0jQDaaQ6cJLdQs08v8Azztxy+D2342g/wB1Sf4qmmu0tLS00+IKgVftEqjs8gBC/wDAUCD8TWaqRxmI5VrGP5/8Pp6X7novCyy7A+1npKpovR/8DX1t1R1dnelQAGIA6AGmeKtYubfw3cR2cri7uyLW3wxyHfjP4DcfwrnLe/6c1d8MWl14o8d2en2yl1tiqIOoNxN8o/JefxrvxddYejKp2/PoeRl2EeMxUKPRvXyW7fyR9U/seeDYdB8ETa0Ytsl8RBbk9RBFxx9W3H8K90rP8N6Vb6HoNjo9oAIbOBIVx3wOT+Jya0KWDoujRjB79fXqPMsUsVip1Vs3p6LRfgFFFFdJwhRRRQMKKKKBBXi37VOTo+koB/FMf/RYr2mvIf2mYDJoumSD+EzD9FP9K8biCTjl9R+n/pSPoOFrf2tRv5/+ks+BPH0fl+NNVRh98o2PUFFrT+In/E5+GXgjxMgDz2az6FfMO0kTeZFn/eSQn8DUfxitza+Mkmx8tzaIc+4JX+gp/wAPD/bWieIPAT/NJrESXmlZ5xqNsGaNB7yxGWIerFK3yxqphac/JflYyz2LpY+tB/zP87nuP7DuhRXXgzxdeFQZDqFvFn2ETN/7NXf67OPDt3dx30TS6JfnZfxAZMbdFnUeo4DeoAPauO/4J16lFPZ+M9Dkb95m0vEU9xiSNvyIX869p+JmgLPBI4QEYORjrW+MwscTSdOXU48Fi3h6ymun9f15nyZ8ZPCtzpd8NQ0/bLNCnmROnK3NuecD145H4iuBh1VJ4FlibKsMjNe8XMGYm8M3zYVWL6bK3/LMnrET/dJ6eh+prwTx3o0vh7V3njjK2dzId64x5Mv9Aa8TJcXKjUeBrbrb+vyPqOIsvWKoRzOhrf4v8/0fn94PdkjrW14A8XS+GfE8N4Lt7W3lkj82ZBk27ocx3AHcoeo7oWBrhmujjrTDPu7ivpj4g/Q7X/i9aXXw9jlt5YrTV5UdNQQN8tmEGXcH+6wIZD3Vs9RXxf4+8USeKNda5JdLOEGO0ib+FO5P+0x5P4DtWbdeOr+68CWXhcxKht2KSXQb55oAQY4m9lOee4Cjtzz6Te/NefSwbeKliaru9o+S6/NvfyPRrYyH1WGGoqy3k+76fJLbzuX3Cjp1quHjfPluG2khsdiKfaxXOo3K2NnnzHBaRwP9Undv6D3NYIY2d3M0SsLYyFSM5wAcBq7fax5+S+pyrDVPZe1t7u33b/casxB6V7X+y/8AEy78N+IbfTWZ5TGpWGEHm5gzue3H+2Dl4/fcvRq8KecetNhuZIJ454JXiljcOjocMrA5BB7EGrMD9QfGfjvTNM8I22q6Zdw3MupxbtN2niQEA+Z9FBBOe+BXwn8T/FEnizxARBO0tjauwiYnPnOT88p+p6ew9zTvEPxETVvCFlJbXE8es3UMltqEGWEdt+8LPJD2UTbslR0bzD6VzGhW8ssqrHEz56BRXi1qTeJeIq7R0iu3d+r29PU+gw7h9XjQpby1k/yXot/V+RqaXo5nAwuSfau18GfDy71rU7eCGLJkk2jOQAv8TE9gBnntye1XvBFrpMd1DFfXiecT/qYMO49dx+6v4nPtX1RpOm6LpPguK9tdN+zT3sHlRl2zIUYevGMjnj1rwsRmFWpUlGDsoq7eu3lpu9ke3LD0cHShOceZydkul/Py7nyJ8VUtNF09NOjyDqU5MnGCtrFgtj0Bwi4/2q8re9knuZLiVsySuXb6k5rp/jt4kh1b4haqlnt+y2T/ANn25U8FYzmU/jJ+i1wKT89a9vIMLKhhIup8UtX8/wDJWR4fEGYvHYrm6LRf1+Ju/bViheVz8qKWP0FfRn7FHhF7nWl1u+iO+2jN9Lkf8tpeIx/wFefwr5h0+FtV1S00vJ8uaQNOfSJeW/PGK/RD9mfQDpHw3h1CaPZcavIbsgjG2L7sY/75G7/gVdWLXt8RTo9F7z+W34/kLL7YXA1sU95e5H56yf3afM9Qooor0jwQooooGFFFFAgooooAK8++PFkLnwhFLjPlXIz9GUj/AAr0GsLx/YHUvB+pWyrl/JMiD/aX5h/KvNzig6+Bq01vyu3qtUehlOI+r42lU7NH55/tEWJht9HvlXlZJYGP1ww/k1eaaVcTQXkU1tM8FxFIssMsZw0bqcqynsQQCPpX0D8fNGN94H1ExJl7YreJ9FPzf+Olq+dG3RNDKuQs0YljPvnDD8GBry+FcUq2AiuqbX6/qe7xjQ5cwdRbSSf6P8vxPfP2fvGFp4X/AGgNJ8UER2el+Kd+m6rEo2x2l3JtYgdhG0gSROwVyP4DX3PrunpcwOGXORX5iaSg1SwkgQFnkARog2C5ByACejgnKH1JU8Ma+5f2V/i1B8Q/CP8AYGsXSnxVo0Qiuw/DXcQ+VbgA857OOqt1xkV9MfJo434seGGid540PByCBXlPjDTIPEGiStcpvlCbLgd2H8L/AFBxn3we9fX/AI10OO9tpFZAcivnDxPpL6Lq8n7sGJyQVboc8FfoRXzefYGUorFUfjh+K/4B9nwtmkYTeDr/AAT2v3fT0f528z5L1eyudJ1GWwuvvRnKt2dezCqqy+9exfFPwgb6AyWYLTRqZbViOZE7xn3z+o968VyRwcgjqDXp5Zj442iprfqeLnuUyy3EuK+B6p/p6ovLN71NC8ssscMEbyyyMEjjQZZ2JwAB6k1mBzXtPwU8MDStMXxzqlr9ou5iYdDs24MkhzmU+gwDz2UMfStsbilhqfNa8nol3b2X9dDgweFeJq8t7Jat9l1f9dSS50FvCvhj/hH4iDr2oIJtSuY+fs6EfKin16gf8CPcVl/CLwzFcf2vZ6tb7pdht0DdHjxl9vvjBB9AfSvePCXw5ur63kvL9jPcXDGSaVhgu56nHYdgOwAHasnxP4LuvD+oxXtupQRuGDAdD2NeTicFWhgZ2leo9W/Py8lsl2PpcszGjLMaXOrU4+7FPZX7+r1b7+h8yeMdDuvC+vTaVc7mjHz28pH+siPQ/UdD7islJua+lfir4Pj8ZeFRPYxKl/BmS19nx88WfQ8Y/wCA+9fL0vmRSNG6sjqSGVhggjqDXRkuZrH0Pe+OOj/R/M87iDKf7OxT5F7ktV5d18jYhvooQGcn2A6mrSa/dPGYY5DDCeqocFh7n/IrmcknJq5pNtcX1/BZ2sEk800ixxxRjLSOxwqgepJAr0p0Yy3PLpYiUNmfS37JHhK48Z+MB50b/wBmWSrcXz4+XZn5Ivq5HP8Asqa+hf2jvG0Xhfwzq+pRsobTrYxWq9jcP8qDHsxH4Ka6D4JeCLb4S/CSKxuNj6kIzd6nMv8Ay0uGAyoP91eEX2Ge9fJX7ZHi6S6u9L8LpLufcdRvMHqxysYP/j5/EV4ONw0JVaeEivjfNL0j0PXp4qdWnLETekFaPq+v9dDwSS4ZyNzliByxPJPUn8SSaa1wI03Mfw9aqKxJAUEk9AKmhNrDIJbtPtUg+7CGIjH+8w5P0XH1r6RKx8/J3O++DukG+1m3m1CQ2sF/KkL3DKdsFtvxJJx24IHqVr9D9P8AiR8O7ezhtLTxDaJBDGscaLHJhVUYA+76AV+aU/xD8WywwW66mkMFtEIYI4bWJFjjHRRhc4HuSahTxv4tzka7dj6ED+lebKji41ZTpOOve/6HuxxeW1MNTo11P3b/AA8trvd63P0/T4i+CX+74gtj/wAAf/4mpU8feD2+7rtuf+At/hX5jweOvF46eIb4f9tK0bXx/wCMVxjxFf8A/fyoazTo6f3S/wAznk8p+yqn3x/yP0sXxv4VbprVv+Tf4VKni7w033dZtf8Avo/4V+cNt8QvGRPPiC9/7+GtS08e+LTjPiLUR9J2FK2bd6f3S/zMm8v6Kf3x/wAj9D08TaA5+TVrVj7PUp17RwM/2hBj6mvgWx8d+Kwuf+Ep1lO5IvXGP1rY8Aav8TviL4ot9M8L+JNe+zRv++upL1yjgHnGcgKO5/AckCiUsxhG8pQ+Sl/8kTTpYarPljf5tf5H2/B4i0We9isob9JLmbPlxKrFmA6np0Hr0rVrmvAnhK38M2TvLcPf6rcgG8v5R88p9B/dQdlH866Wu7C+39mniLc3lt+LZz4lUVUtRbce76/8D+vIKQgMpDDIPBBpaK6TnPmT4keHltNR1LTJot0Cs6FSPvQuOP8Ax018fXOgTJb694ZZc6locr3tr6zW/AlA9fl2SD2V6/R74q6ALpoNVjjDFV8qceq9R/UflXxp+0B4c1Dwz4mtPGGkDF1p7KznGRLDngkdxglWHoT6V+eZdz5VmdXB7Rk7x7d1+sWfe4mUc4y2FX7dNa97fa+7SSPEfD+qGzu1m274+ksefvL/AI17f4a0SfXb3T/FfgvXTonie1w1lqK8R3BHHlz9cH+EsQQRw4I+YeP+PdHtbGe18RaCrf2FqymW2HX7PJ/y0t290PT1XB9asfD7xtqPhe9860dmt3YGaDPDH+8PRh+vQ19/RqxrQU4/13Xqj4arSlSm4S/rz+Z9q+DP2gLWO6Twp8YtKk8FeJVUAXE6H7DeD/nokgyFB9clPRu1bXxG0Sw1jSDf2M8F1byLujngcSI3uGXINeG2HxRt/E3hgabqdppeuaWOTaX9oJRG59id0Z91IPoaw7fQvDH2hpfC99rHhGRuTFp+tOsTH/clU5HtvpVqsKUbz29GXQpTqStDf1S/M3dUNrDaywapdW9oI2+SWaQIqt2yT0DdD74PauMvvDnwu1K8Nzd6hpCzuB5rQ6oqB27sQGxk98Vqar4E8Ua3gXPjO+u4hypurOCT9Qxqpa/AuK5lB1LxVcqnUrBYpk/jkAfka+Jn/ZmHnKVPF8l3tH8tD7/67meIpRhWwanZby799fLcn03wF8IPMR5dQ0yQZB2tri4PtgPk17F8N/Cdx4j1hNansngso08qwtzEVEEIxzjszYBI7AKvY1wugfA74VWTKb463eyDB3zagIRn2CIMfnXcQfDT4a2Nk0mk+IfGXh6+AzHPputyuVPrtbINb4DH5ZTq+1niZTa25r2Xe2nU8fH4fH1IckcOqae6it+19z6F0bQ7e2tkQRjgelZnjHwrbanYyRtEpyPSvC9L+LvjH4ValbReOdW/4TTwXcSiFdaS28q/sCTx58Y4dfcEk9jn5a+ndNvbHVtMt9R0+5iurO6iWWCaJgySIwyrA9wQa+vo16demqlKScX1R8vVp1KM3CorNdz5fv8ASpdC1eTTbvKWspwHPRfRvw7+xNeLfF74O6lq3iGXV/Dq2qPKcXkEsvl/vP768YOe/vzzmvt34g+C7fX7GQjbFcIC0cmM4P07ivANS+H/AMYTKyR+J7BYl+WNF0aJtqjgDcxLHA7kk18vUybGYbGuvgWkn3vbXdWXnqvuPrHnmExmBjRxqbku1r6bO7620f3nzFL8HPGsX3oLH8Lta+gP2NfghNaeL08X+JRBK+m/PZQxtvVZjkCRjjBKjJAHQkHr0tj4X/Fy5cLJ4stl3HHGkRCvpz4WeGz4Y8JWunSzm5uFXM07IFMr92wOBk9h0r1cHDM3U/2qUOX+7e/49DycbPKo0f8AZYz5/wC9a1vl1Mv4yaxFZaZb6c0wiWUmadicBY09fbPP/Aa/M34i+Im8UeNtW11j8l1cEwgn7sS/Kg/75Ar67+OHjvWrzxtq9hb+GfEaQQTNaecNPLCREyvyHP3W5Oe4PavLYUth/rPBOs8emiKf61wKviaWMq13RlK+i9F/nuerTy/CV8DSpPExh1fXV/5bHzuH4I3YB6+9JuGeor6Xt30df9Z4K1r/AMECn+taEFz4aGN3g3WR/wBy4p/rXR/a+L6YWX3nLLI8DH/mMj9zPlncPUU9ZFHVq+sIb7wghHmeENbA7/8AFMqf61Ym1X4fLCCfCeu7/T/hFkx/6FUvN8av+YSX/gUTmllWDTssUn/27I+TY54x1cVZivIFIzIP1r6SvfEnw7tQXuvDerW8Y6tJ4Y2j881Si+InwS5EtvcEjqBoMf8A8VSjnGNlthJP/t6JU8pwUN8Uv/AZHgsOpWqnmYfkatJrtlEMiRnPoFNe3Hx/8FZpQkatAD/FLoagD64JNdR4f0HwP4qNuum6j4egiunCRS3NsIY3OeVV9pXdj+HIPtUyzzE02lUw0o380dOHyDDYiLlTxSdv7rPLvg98OfE3xU1WCKO2ltNDLZZ8lTcgHn5uyDu34DJ6fffw18DaJ4E0CLS9It41YKBLKEwXI6D2Uc4H48kk1f8AB/h7TfD2lJbaekZyqh5VUDcAMADHRQOABwPrmtqvdpRlL357/l/Xc+frVIxXs6e3V9/+B2QUUUVucwUUUUAR3MKXEDwyDKsOf8a+fPinoY1Nr3RbiBf7Ssyz2ylfluoSMlffjt7H3r6HIypHrxxXA/E/w1Nr+km5sRjXNN+aMocNKnXA9z1HuCK+a4ky+WJpRqUvjjt5rqvXqvmfQ8N45YTFLndk+vZ935dH5M+A9R0+Hwje3egaxHLL4P1mQfOBlrGcfdkX/aX/AMeX6GvPvFfh+/8ADOtNYXLJIpUSW9xGcx3ER+7Ih7g/ocivqbxnptj4gtJ1urVWMoIvIduA5/56L6HPUdjyPbyG90ZNNgTwh4saWXw9NIf7I1cLl9Olb+Fv9g8bl6HqMduLJs59p8fxdV3/ALy811XVarVWPoOIOHnBe0pL3en91v7L/ut/C+j0ejuvLbDUrmynE1vNJbzLxuQ449D7exrpLTxlM8Yjv4iw/wCekPBP1U8fkRWb4k0a+8K63JpHiDT0mKgNHIjkCWM/dkjcdVPuDjkEAgipdL0jw3qhKwa9d6dKBkx3Vi8yj33w5OP+ACvrPbqye6fVa/kfEfVXqrpNbp6P8dPxubSeKREP9A1aSHPYSPER/T9ahk8Xa6GwmtXcq+j3hcfq1aGk/DCwvzx8TvBsA9Jmu0b8jBWldfCfw7aKfN+I9pqDjpHpOjXlyx/FlRf/AB6spOg3zNXfpqaxo4hR0bS9dP8AIwbXxtqFrIJJViuG6H95yf1Ndj4X+KqRFYVd4pjwPOHB9s5wf0rnH+HNlgi3t/Et0Ozvb29vn/gJlY1lah4BuYCQBeWno93EvlD6uhIH1OBSlUo1IOM4Xj5rT7i6eFrqSlTmubykrn0LpPiXSfFmjXWnXSRuHhMdxCw4dDxkf54OK7D9jLxbd+HvEWq/B3WrppYYQ194flkP34c5kiH0zvA7fPXyFpOq6z4T1uO3vo5YLi3IZQejqffoykdx1r1G28SSx6zo3i/R5AdW0idLyzBO0SqOXhY9g67lP1rxsFgv7MxX7jWhU1tuovuvL+uh7WKxEMywLVfTEU36cy7eq/rc/RQjIwa4b42+PNM+GXw/u/FF7Z/a5EdILS2VtnnzucIm7sOCSewB6159rn7SFrb6an9m+BdcOosoLpqc0FpbRe/nb28wemxWyPSvnH4v/EnxV8YtYs/D0ZsrxrRjOLa0DR2NqcbTK7v80jAHAY7QM4Vcnn6SUlFXZ8rGLk7RPQNL/aj8TWZj1fW7Lw9d2IcG4sLS1khmSPPJilaRgzAc4dRux1FfXuj39pqukWeqWEoltLyBLiCQDAdHUMp/EEV8HeCv2WfFvie5tWuvENomltgzypC6kDuqhgCT+FfZ2seI/BPww8MaXY63rdnpFjbwR2lnHPJmSRY1CgIgyzkADOAaiFVT2T+aa/M0qUXTS5mrvs0/yNW+8O6ddzNNNbozMckkVWPhHSD/AMukX/fNHgjxx4S8a200/hfXrPUxAQsyRsRJET03xsAy59wK6KtDLVHNnwfpH/PpF+VRv4M0k/8ALpH+VdRRQF2cjL4H0hh/x6p+VZt58PNHkB/0Vfyr0CkwDQPmZ41rPwzt1DPal4m7FSR/KvKPHnw/s5N6a/4estWhPBlaIR3Cj1WVMNn65FfXEkKuMECuc8R6FBeW7q8YOR6VhUw9Opq1r36/fub0sTOGl9Pw+4/Of4s/Cn/hHNN/4SXw3dTahoJfZMsqgT2Tk4CyY4K5IG4eoz1BPFeEPEWpeG783Fmyy28mBdWc3zQXKA/dde/seqnkEGvtHxlodtYxazplyqmxvrSRJoz0PykZ/I/pXw9axE2+8+lcmHm5yqYepry217p7X8zrxFNUo08RT05r/Jp9D7k+CnxRuNLudOtZbye98O6lAk9mZm3SQRtkGMnuyMrL77fcY+n43SSNZI2DIwBVgcgg9DXwD8KrWZfh54ekdWVlE0iHvtM7Ff5E/jX298NbiS68CaRNKSW8jb+CkqP0Arx8jxTWLrYRO8Y3a8rOz+/T8e573EWAj9Sw+PtaU0ubzdr3Oiooor6o+NCiiigA/GsvX7e78kX+mgG+twSqHpMneM/Xt6GtSg1lWpKtBwf/AAV5r0LpzcJKSPAvif4atta0+Txt4WjJAYnUrRR88Mg6vj/0Ifj615K1pY6tby2F7BFLHKu143XKuP8AP/1q+kvHenal4X1STxn4biEkbD/iaWf8Mq93x/M9uvrXmXjHwppmvabJ4w8DDdbqd1/py/620fqSFH8Pfj6jjp+e5pl0/aSlFWqLVpdf78f1XR+R+s5Dm8ZYeNKq703opPo/5J/+2vZrzPFNb8IW0+jDw14geWfR1Y/2XqeN0+mOeiv/AHojwM/QHBCtXiGuaN4g+Hfi9IruNY7mBhLBKvzQ3EecblP8SHkHuOQcEV9WWFyJo/KnALEYyRw4qp4m8MaL4l8Ptomrwu1sCXtpkwZbRyPvRk9vVTwRx2BEZTxNLCz9nidYvr+v+f373vyZ9wv7e9ShpJfj5f5fdta174M+H9B+InheHXNKuFL5Ed5bbvntpe6N7HqD3HvkD1XTfhNYIBvjDfWvi/w9qPjf4B/EWHUbJ0lhlBXPJtNTt88qe4I/76Q/r+gXwe+I3hn4meFY9a8Pz4kTCXllIR51pIR91x6ejDhh07gfolKpTqwU4O6Z+b1lVpScJqzRk2/ww0lFx9nT/vmqGufCfTbm3ZY4ghI7CvW6CAe1a2Rhzs+D/j58JbjT9CuPJtiVs0aa0ZRzFjlkH+wwz8vZsEYya8K8J6s6WeycuERsK56c849q/QD9rXXtF8MfCXUry9aI315E1pp0B+/NM64GB6KCWJ9B7ivgPwv4a1rxHmx0b7PbWtqALq9uZfLhVz23cknjooJ49KxjCNG72T/Pr9/5+p0TqSxCirXktPl0+78rdjpIL9WQj5GVxjYwBDD0pNE8Z2fgrxBM9poVzpVy5QzQrGHikxkqfLk3HufusBWDr+ga54czo+spFIl1G0mnXttL5kUzKedjjvngg4IzyBmtzR4PGNjodl4jmhbWtOtohMl7ZyiS609W67gfmC+oYFPcU51YOK2129SadGak73Vt7bpfgeur+1d44g00W+meH7ONAMLIdGk/PAmxXinin4k6/wCJPGk3ijXtVurnVWURq7J5IhjHSONV4RfYdSSTkmvpX4E/ELQNa8qDUPEMUV2xCo19KRDcE9BlyRG/+wx5/hZq9T8d/BjwR8R5VOrafbWmoxoAZ7JkyV7bk/qMH61LlVX2U/n/AF+hcIUG/ia82tPw1/Bny5+zn461jVP2gvDtyk80juj2lw27mSNvuox6sA3QHpk4r9Ca8p+EPwG8D/DbUjq2lwzXepBSsc9xjEQIwdijuRxuOTgkDGTXq1OjBxu3pfoGJqRlaKd7df8ALy/zCiiitzkCiiigYVBfbFgd3KqqqSxY4AA7moNa1fTtGtPtOo3SQoThQeWc+igck/SvnP44/G+G383SrNBLP/Bpyv37NcsPujv5Y5P6jhxePhQfJH3pvZL832XmzuwmAnX9+Xuw7/ou7/p2OP8A2n/GsEVtdWWmP/peoxvb2uOCIjxLOfRcZVfUn2NfOPhnwtdeIdYt9BsR5e8b7icjK28APzSN/IDuSAOtd9pXhjxR4+1q61KTdLIzA3mo3IKW9uP4VOPQcLGmT7dTXqPh3w1p3hzTjp+lo7B2D3N1KoEt04GAzY4VRkhUHCg9yST8/i80pZVQlKUlKtPX57f+ArZd/vPo8JlVTNcRGNuWjDT5b/8AgT3f/DFvTNNgjitdPsIClvAiQwR9SEUAKPc4H5mvqrwnYNpfhrTrBxh4bdVcejYyf1Jrx/4MeHWvtdS/mizb2ZEhJHBf+Af1/CvdK5uDsJNxqYyp9rRfq/v/ACNeMcfGc4YOntD+kvkvzCiigV9ufEBRRRQAUUUdqAEYBlKkAgjBBrw74jeDtc8Eas/jTwG7x265a6tEGRGucn5f4oz3HVeo46e5UEZGDgg1x4zBQxUEnpJbNbpno5dmVTAVHKKvF6Si9pLs/wBD5jX+wfHytd+H0h0rxHt33GkM4WO5Pd7djxnvs/8A1nADywSvbXUbxSxttdXUqykdiD0Nej/GL4Lm7ll8QeDEEN0D5ktih2hmHO6I/wALf7P5Y6V5nB4umvV/s3xvZ3Fzcwful1KNQt5DjjbKpwJgPRsMPWvgc2yn3v3i5Z9/sy/yf4eh+pZRmUMRSToNzguj+OHl/eXbr2vsm6xp2m63pcul6vZpeWMpy0THBVuzow5Rx2YfQ5HFeRXWi+Nfgz4hXxn4K1O4n02EhWulTJRCf9TdxDjaTxu+6TyCrcD2OSPyo/OtbqG+tO08JOB7Mp+ZD7MB7Zp1tdvG++J9pIKngEMp4KkHggjgg5B71w5Xm2JyipyTV4dV+q/qzHnGQUM1h7SDtPo/0a/pr8D1T4BftBeFfidBFpl08WjeJgo32Esnyznu0DH74/2T8w9COatftYfEjU/hp8KpdU0JF/ta9uFs7WVkDi3yCzSkHgkBeAeMkZyOK+VvHnwi03V5jqvgqWHQtXDb/sTSeXayvnIMTn/UNnopOz0ZOlYusfGXxrF4bf4dfFfSJtT+xyB4pb1Cl0g2spWQ/wDLVGViA33hkMGOBX6ThMxo4yl7TDvm8uvzPy3F5XXwVdUsSuW/Xp6p9vxMW51nSfE0jaj4o1HUr6/Kkfabi7eaXnqcsSB9FAHoK9+/Y78IaT4s+EcU/kAGyv7iCVv+ekhKtv8AqVZB/wABFeN/D74Gp8SLhLjwXrfmae3M0M88Zktv9l8Hd+JQZr7q+Cvw80z4Y+ArXwxpshm2u09zORjzpnxubHYYAAHoBXRCpGq9E9O6a/Mxq0JYdXclr2af5Xt+Z86ftPeAYdI+HurXEUYU2Tx31s2P9XIrBW/76RiD64X0rB/Y3vrHUJrrRvOgGqWjG5toJCM3Ns/Lqo77WyCB2YGuz/4KGaxqdp4V0TSLRGTTr253ajKvV1X/AFcefQkEn3C18w/8JXp0Gh+TBbrBcQjfazw/u5beUcq6OPmVgcdDz0NVGCbZnKpJWfW36nrX7Yfwx8P+B30zx34VH9n2+r3TWl7pqr+6WQoWLr2AIByvTp715VoniDQtK08m1s1tL9Buh1C1dorqB8cMkikHg9jkHpivsfR9Pg+MfwF8PSeKLZJZL2COaZymcXKAqXxx97JyBj7xxggV4/P+x1rVxrgFpqkFvphYHMtx5gA74woY/TA+veslWUbJRbT26/Ly/LzN1hHUu+ZJre7t89d/lr5H0v8As3eMNR8cfB7Q9d1dxJqLw+XcyAY8x143Y7E8GvRq5v4Z+D9O8CeDLDwzpsjyxWifNK4AaVz1YgcD0A7AAdqueJfFPhrw1bG48Q6/pmkxAZ3Xl0kWfoGOT+Fb01JQSluctZxdRuGxsUV4J4z/AGsvhPoQkj0y8v8AxDOvAFjblYif+ukm0Y9xmvKNa/ac+KnjBXi8B+B2sLVsgXJRpiB6mQhYx+dKpUUFe39fMKdL2jte39dlqfYuratpukwedqN7DbJ23ty30HU/hXi3xK/aO8K+H/NtNOuUluhkYUCWX8IwcL9XI+lfNd3oHxI8YXLS+NPHkVlHJ9+C2lNzIfYiMhP++pK6vwd8OfAOhFJpNMm1q4XnzNTfMefUQphf++i1fNZhndKkmqlVLyh7z+/Zfd8z6jA5BXnaUaLfnP3V/wCA7v72vIqN41+Jnxa1eS18K6dfrE52y3Mbb5Qv+1McJEvsuPrXqHw4/Z30jR4BqXjW+ivbgfObS2c+WD1O+Tq3vjH1rU03xO1rBFaWgSGFOI4IUCIvsqKAB+Aqv4p+IumaWsen6rqoW7nYLHYwK091MxPCrCgLnn1AHvXztLPYVW6eEoSlJ/Nt93/wWzvxWBxNC0q01Fd/8u3ySNXxEbVlSw062htbC3G2GCFAiJ9AP59T3qh4e8O3et6oLGzQFxgyuw+WFfVv6Dqat+FdA8UeJpFuL62k8N6fn/VSMr3jD0kKkrEf+maFnH8Tp0PsXhnS7DRrFLLTrcRRg5Y9Wdv7zHuazy7hPFYuv7bHSsm7tLX5X/y2732irxFDCUfZYda9L/n/AMPv6Fvw/pFpomlRafZriNBlmP3nY9WPua0KKK/TKdOFKChBWS0SPiZ1JVJOc3dsKKKKsgKKKKACiiigAooooGFcN8SfhtoXjFGuXX7DqoXCXsSAlvQSL/GP1HY13NIRkVlWoU68HCorpm+GxVbC1FVoycZLqj5E8V+D9e8F3edUtmiiJ2x31uSYJPbd/Cf9lsfjWWLl85bGfUDFfYt9ax3EDwzRpLFINrxuoZWHoQeCK8f8bfB3SrkyXPh2dtGnPPkFTJbMf93qn/ATj2r43MeFpv3sNK67P9GfpGUccUZ2hjo2f8y2+a3+6/yPHlugR1qrr1vpWu6aum6/p0GqWaf6tJsh4feOQfNH9AcHuDU/ibwz4o8Oux1LSpGhU8XFqfNiPvnqPxArlpNWTzPK80b/AO6eD+R5r5yGDxWDq3jeMkfZSll+YUbNxnB+j/pnH6h8MtX0HU01v4b+JbmC8iJaOCS4+zXUfskykJJ+Own+6a7vwX+1d8SvBV4mi/Efw/8A2wI8AvNGbS8A6Zzja/1KjPrWdJqQwQTj1qO51Zbiy+w3kVtfWf8Az7XcKzRj6Bvun3Ug19Tgs+xEUo1483mtGfF5nwVhptzwk+Xyeq+/f8z074g/GD4TfGTwuumNqMem3pUj7LrUZhXnGR5inYeQCCGBBAIri/BX7J83iK8S/TWIItHJDK6XS3O4ei7VAP4n65rzfV/CPgq+y9vBf6HOR96zl8+HP/XOQhh+D/hWbp/h7xLoNx9o8J+NbLeOVVLyTT5s/wDAtq5+jmvbp4vDV3zKTi3v0/4B8rWyzH4OPLOkpJbP4rf15o+8RN4h8F+G7Lw14X8H6LJa2EQit1uddwxA/iIEWSSck+5rktb8S/tA3KtHZab4Z0eLHDw6ddXrj/gRIX9K+ZV+J3x/0e3CX02salbAcPcWkV/Hj/f2t/6FVMftBeL7aQreaRogk77rCSBv/Ici1rOFWatQq2+UX+h5sZU4yvXp3fzX6nr3ifR/jHrQdfEXxS8SRxsfmh0+yFgmPT5CD+ea4xPg9oJuDcail/qtyTl5r69kcsffYqn9a5pv2k/FAXEenaah9RcXmPy8+s+7/aM8fyKRBPp9v6FIZHI/7+SNXlVcvzWe2J/8lS/I9fD5hlNL4sNd+rf5nquleBtO0/H9l6PaW79mt9MV5P8Avtw7frWjqfhbVvswudTGoRwL0m1BjHGo9jIQo/CvCh8Ufjd4mPlaZrfiSYt0XSrcxn84VB/Wq4+GHxQ8S3i3WvrJbO//AC313UlST/vl2Mh/BTXN/q9Vl72KxDf9eZ6lHiqNJ8mCwqT8l+iR6TrXirwnoeVuPFenzyD/AJZWRNy30zHlP/Hq5K8+MbG4S08O6NdXs0jbYzcnBZuwEaZJ/Ouq8Ffs36YZI5fE2vXt8OCYNNgNvGf+2sw3kfSL8a+iPh14I8PeEIQvhbw/YaRIV2tcRIXuWHvO+ZPwUqPauyhw/l9tYufr/wACyOPF8VZrLRyUPJJX/G7X4Hingv4Z/G3x0qXPinWx4B0SUAtEkfl3kq+ixKfMGf8Apoy/Q1738Mfhd4L8BRH/AIR3THa9kGLjUrtvMu7jPXL/AMCnuqbQe+a6/TtLlZtxBJJySe9dDZaaqYLDJr3KOGpUYclOKS7LQ+XrYirVnz1JOT7vVkFjbuVVVUKqjCgDAA9AOwrYtoBEvPLHrT441jGAMU+tznbuFFFFAgoFFAoAKKKKBhRRRQIKKKMUDCiiigQcVDPAki8gVNRQBz+p6KsqnZkE15l4w+Fmjaqsnn6ZAxY5JVAOfpjH6V7YQD1FRyQRuOQKzqUoVVaaT9TehiatCXNSk0/I+QPEXwVWEsdPuL+1A6BJMqP+AuGH5Yrg9W+Gfi20LfZr+zuFHa4heI/99JuH6Cvu640uCQHKA/hWPfeFbKfO6FTn2rz55TResW1+P53f3NHsUuIsXFWk7/h+Vl96Z+fuo+GPHNsxzoa3AH8VteRv+hIP6VzuoWXiuHPm+GdZT1/0YsP0zX6C3/w7064zmEH2IrHn+FmnsTiFB/wEVEctnDZxfyf/AMk/yNnn3tPi5vvX/wAij8/M+JIZd9vpOrwP/ejgkQ/mBWlaaj8T5AEtn8Ssp7SNIw/8f4r7pb4VWRP3R+VWLf4YWEeP3Sn/AIDWywtTa0fub/VHPPH0JatzfzS/RnxLp2j/ABY1CRd0CjJ+9dQW7Y/NSa9A8MeCfiMdjXXiZbEHqLO0iRh+KotfWFn8P7GLpF+lbNl4Ss4QMQrx7VosI+sreiS/O5h/aNOHwU7/AOKTf5cq/Bnz3o/w/wBRugo1bWde1b/Zur+Ux/8AfAIFd/4b8BRWgAt7SG1XHIhjC5+pHJr1y20S3jwBGB+FX4bGKMcKK1p4WlB3S17vV/iYVsyxNZcspWXZaL7lY43SfC0UQGUrpLHR4YgPlrXWNV7CngYroOG5DFAkYwBU2PSiigQUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUYoooGJtU9qQov90U6igQzyk9KPKT0p9FADQi+lLgelLRQAUUUUAFFFFABRRRQAUUUUAFFFFAwooooEf/2Q==); background-size: cover; background-position: center; }
+  </style>
+</head>
+<body class="stage-lights">
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- TELA DE ENTRADA: escolha do papel                                     -->
+  <!-- ===================================================================== -->
+  <div id="role-selection-screen" class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-8">
+    <div class="max-w-4xl w-full text-center space-y-6">
+      <div class="inline-flex items-center gap-2 bg-yellow-500/20 border border-yellow-400/50 text-yellow-300 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wider uppercase">
+        <span>📺 Edição Firebase + ESP32</span>
+      </div>
+
+      <div class="wl-logo-bg wl-logo-float w-20 h-20 sm:w-24 sm:h-24 rounded-3xl mx-auto shadow-2xl border-2 border-yellow-400/40"></div>
+
+      <h1 class="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-600 drop-shadow-[0_5px_25px_rgba(234,179,8,0.4)]">
+        QUAL É A PALAVRA?
+      </h1>
+      <p class="text-purple-200 text-sm sm:text-lg max-w-2xl mx-auto">
+        Adivinhe a palavra letra por letra! Quem apertar o botão primeiro responde a letra — e quem adivinhar a palavra inteira ganha a rodada. Conecte a TV ao celular do apresentador pelo Firebase e use os botões físicos da ESP32 por Wi-Fi!
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
+        <div class="tv-card rounded-3xl p-6 flex flex-col justify-between text-left hover:border-yellow-400 transition group">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-yellow-500/20 border border-yellow-400/40 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition">🖥️</div>
+            <h2 class="text-xl font-black text-white mb-2">1. Tela do Palco / TV</h2>
+            <p class="text-sm text-purple-200 leading-relaxed mb-4">Abra este modo no computador ligado na TV. Mostra a dica, os quadradinhos da palavra e o placar — e recebe os botões físicos da ESP32 por Wi-Fi.</p>
+          </div>
+          <button onclick="startAsHost()" class="gold-gradient text-black font-black py-3 px-6 rounded-2xl shadow-xl hover:brightness-110 active:scale-95 transition">▶️ Abrir como TV / Palco</button>
+        </div>
+
+        <div class="tv-card rounded-3xl p-6 flex flex-col justify-between text-left hover:border-blue-400 transition group">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition">📱</div>
+            <h2 class="text-xl font-black text-white mb-2">2. Celular do Apresentador</h2>
+            <p class="text-sm text-purple-200 leading-relaxed mb-4">Controle o jogo pelo celular: teclado A–Z para as letras, campo para conferir a palavra, revelar e sortear a próxima palavra.</p>
+          </div>
+          <button onclick="startAsPresenterManual()" class="bg-blue-600 hover:bg-blue-500 text-white font-black py-3 px-6 rounded-2xl shadow-xl active:scale-95 transition">📱 Abrir como Apresentador</button>
+        </div>
+
+        <div class="tv-card rounded-3xl p-6 flex flex-col justify-between text-left hover:border-purple-400 transition group">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition">⚡</div>
+            <h2 class="text-xl font-black text-white mb-2">3. Tela Única</h2>
+            <p class="text-sm text-purple-200 leading-relaxed mb-4">TV e controle na mesma tela — para testar sozinho ou jogar com uma só tela.</p>
+          </div>
+          <button onclick="startAsHybrid()" class="bg-purple-600 hover:bg-purple-500 text-white font-black py-3 px-6 rounded-2xl shadow-xl active:scale-95 transition">⚡ Abrir Tela Única</button>
+        </div>
+      </div>
+
+      <p class="text-xs text-purple-300">O botão físico da ESP32 é o mesmo do Game Show (Jogador 1 = botão vermelho, Jogador 2 = botão azul) — não precisa regravar nada.</p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APLICAÇÃO PRINCIPAL (STAGE TV / PRESENTER / HYBRID)                   -->
+  <!-- ===================================================================== -->
+  <div id="main-app" class="hidden min-h-screen flex flex-col">
+
+    <!-- CONTAGEM REGRESSIVA DE 5s AO COMEÇAR O JOGO (TV e celular) -->
+    <div id="stage-countdown-overlay" class="hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-sm flex items-center justify-center">
+      <div class="text-center space-y-4 px-4">
+        <div class="text-lg sm:text-2xl font-black uppercase tracking-widest text-yellow-400">O jogo começa em</div>
+        <div id="stage-countdown-number" class="text-8xl sm:text-9xl font-black text-white leading-none" style="text-shadow: 0 0 60px rgba(234,179,8,0.8);">5</div>
+        <div class="text-sm sm:text-lg font-bold text-purple-200">Preparem os botões!</div>
+      </div>
+    </div>
+
+    <!-- FLASH RÁPIDO NO MEIO DA TELA: quem apertou primeiro (some sozinho) -->
+    <div id="stage-buzz-flash" class="hidden fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4">
+      <div id="stage-flash-card" class="text-center rounded-3xl px-8 py-6 sm:px-12 sm:py-8 border-4" style="background: rgba(0,0,0,0.88); animation: buzzFlashPop 2.2s ease forwards;">
+        <div id="stage-flash-avatar" class="text-8xl sm:text-9xl leading-none">🦁</div>
+        <div id="stage-flash-name" class="text-4xl sm:text-6xl font-black text-white mt-3 uppercase tracking-wide break-words">JOGADOR 1</div>
+        <div id="stage-flash-action" class="text-2xl sm:text-4xl font-black text-yellow-400 mt-2">APERTOU O BOTÃO!</div>
+      </div>
+    </div>
+
+    <!-- FLASH RÁPIDO NO MEIO DA TELA: letra certa/errada, palpite, revelação (some sozinho) -->
+    <div id="stage-letter-flash" class="hidden fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4">
+      <div id="stage-letter-flash-card" class="text-center rounded-3xl px-8 py-6 sm:px-12 sm:py-8 border-4" style="background: rgba(0,0,0,0.88); animation: buzzFlashPop 2.2s ease forwards;">
+        <div id="stage-letter-flash-avatar" class="text-8xl sm:text-9xl leading-none">🦁</div>
+        <div id="stage-letter-flash-name" class="text-2xl sm:text-4xl font-black text-white mt-3 uppercase tracking-wide break-words">JOGADOR 1</div>
+        <div id="stage-letter-flash-text" class="text-3xl sm:text-5xl font-black text-yellow-400 mt-2">LETRA CERTA! +20</div>
+        <div id="stage-letter-flash-sub" class="text-sm sm:text-xl font-bold text-purple-200 mt-2">A letra A aparece 2x</div>
+      </div>
+    </div>
+
+    <!-- BARRA SUPERIOR DE STATUS & CONEXÃO -->
+    <section class="w-full max-w-7xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5">
+      <div class="grid grid-cols-2 gap-3 sm:gap-5">
+        <div id="card-player-1" onclick="triggerBuzzer(1)" class="tv-card rounded-3xl p-3 sm:p-5 flex items-center gap-3 sm:gap-4 cursor-pointer active:scale-95 transition border-red-500/60">
+          <div id="p1-avatar" class="text-4xl sm:text-6xl bg-red-600/30 border-2 border-red-400 rounded-2xl p-2 sm:p-3 leading-none">🦁</div>
+          <div class="min-w-0">
+            <div id="p1-name-display" class="text-lg sm:text-2xl font-black text-white uppercase truncate">Jogador 1</div>
+            <div class="text-[10px] sm:text-xs font-bold text-red-300 uppercase">🔴 Botão 1 — toque para apertar</div>
+            <div class="text-2xl sm:text-4xl font-black text-yellow-300 tabular-nums"><span id="p1-score-display">0</span> <span class="text-sm sm:text-lg text-yellow-200/70">pts</span></div>
+          </div>
+          <div id="p1-buzzed-banner" class="hidden ml-auto bg-red-500 text-white text-[10px] sm:text-xs font-black px-2 py-1 rounded-lg uppercase">🚨 Apertou!</div>
+        </div>
+        <div id="card-player-2" onclick="triggerBuzzer(2)" class="tv-card rounded-3xl p-3 sm:p-5 flex items-center gap-3 sm:gap-4 cursor-pointer active:scale-95 transition border-blue-500/60">
+          <div id="p2-avatar" class="text-4xl sm:text-6xl bg-blue-600/30 border-2 border-blue-400 rounded-2xl p-2 sm:p-3 leading-none">🦈</div>
+          <div class="min-w-0">
+            <div id="p2-name-display" class="text-lg sm:text-2xl font-black text-white uppercase truncate">Jogador 2</div>
+            <div class="text-[10px] sm:text-xs font-bold text-blue-300 uppercase">🔵 Botão 2 — toque para apertar</div>
+            <div class="text-2xl sm:text-4xl font-black text-yellow-300 tabular-nums"><span id="p2-score-display">0</span> <span class="text-sm sm:text-lg text-yellow-200/70">pts</span></div>
+          </div>
+          <div id="p2-buzzed-banner" class="hidden ml-auto bg-blue-500 text-white text-[10px] sm:text-xs font-black px-2 py-1 rounded-lg uppercase">🚨 Apertou!</div>
+        </div>
+      </div>
+    </section>
+
+    <main class="w-full max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5 flex-1 flex flex-col gap-4 sm:gap-5">
+
+      <!-- =============================================================== -->
+      <!-- TELA DO PALCO / TV                                              -->
+      <!-- =============================================================== -->
+      <div id="stage-tv-view" class="tv-card rounded-3xl p-5 sm:p-8 flex-1 flex flex-col justify-between relative overflow-hidden">
+        <!-- Barra Superior do Palco -->
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-purple-700/40 pb-4">
+          <div class="flex items-center gap-3">
+            <div class="wl-logo-bg w-8 h-8 sm:w-9 sm:h-9 rounded-lg shrink-0 border border-yellow-400/40" title="QUAL É A PALAVRA?"></div>
+            <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0" title="Conectando..."></span>
+            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v09/12 13:49</span>
+            <span id="stage-mode-badge" class="bg-yellow-500 text-black font-black px-3.5 py-1 rounded-xl text-xs sm:text-sm uppercase tracking-wider">🔤 QUAL É A PALAVRA?</span>
+            <span id="stage-word-counter" class="text-purple-200 font-bold text-xs sm:text-base">Banco: 22 palavras</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="role-badge" class="text-[10px] sm:text-xs font-black text-purple-200 bg-purple-950/80 border border-purple-500/50 rounded-xl px-3 py-1.5">🖥️ PALCO / TV</span>
+          </div>
+        </div>
+
+        <div id="stage-content-area" class="flex-1 flex flex-col justify-center py-4 sm:py-6">
+          <!-- TELA DE ESPERA -->
+          <div id="stage-lobby-panel" class="text-center space-y-4 sm:space-y-5">
+            <div class="wl-logo-bg wl-logo-float w-24 h-24 sm:w-32 sm:h-32 rounded-3xl mx-auto shadow-2xl border-2 border-yellow-400/40"></div>
+            <div class="text-4xl sm:text-6xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-600">QUAL É A PALAVRA?</div>
+            <p class="text-purple-200 text-sm sm:text-lg font-bold">Bem-vindos! 🎪</p>
+            <p class="text-purple-300 text-xs sm:text-sm max-w-xl mx-auto">A dica aparece na tela e a palavra fica escondida nos quadradinhos. Quem apertar o botão primeiro responde a letra — e quem adivinhar a palavra inteira ganha a rodada!</p>
+            <div>
+              <button onclick="startGame()" class="gold-gradient text-black font-black py-3.5 px-8 rounded-2xl text-base sm:text-lg shadow-xl hover:brightness-110 active:scale-95 transition">▶️ COMEÇAR O JOGO</button>
+            </div>
+            <div id="lobby-presenter-box" class="bg-black/50 border border-purple-500/40 rounded-2xl p-3 max-w-md mx-auto">
+              <div class="text-[11px] font-bold text-purple-300 uppercase">Celular do apresentador:</div>
+              <div id="presenter-link-text" class="text-xs sm:text-sm font-bold text-yellow-300 break-all select-all">https://thewl91.github.io/palavra_auditorio/?papel=apresentador</div>
+              <button onclick="copyShareLink()" class="mt-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 rounded-xl text-xs">🔗 Copiar link do apresentador</button>
+            </div>
+          </div>
+
+          <!-- PAINEL DA PALAVRA (rodada em andamento) -->
+          <div id="stage-word-panel" class="hidden text-center space-y-4 sm:space-y-5">
+            <div class="bg-purple-950/70 border-2 border-purple-500/50 rounded-3xl px-4 py-3 sm:px-6 sm:py-4 max-w-3xl mx-auto">
+              <div class="text-[11px] sm:text-xs font-black uppercase tracking-widest text-purple-300">💡 Dica</div>
+              <div id="tv-hint-text" class="text-2xl sm:text-4xl font-black text-white leading-tight">Um item da cozinha?</div>
+            </div>
+
+            <div id="word-tiles" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 max-w-4xl mx-auto"></div>
+
+            <div id="turn-banner" class="max-w-3xl mx-auto bg-black/60 border-2 border-yellow-400/60 rounded-2xl px-4 py-3">
+              <div id="turn-banner-text" class="text-base sm:text-2xl font-black text-yellow-300">🔔 Apertem os botões! Quem apertar responde a primeira letra!</div>
+            </div>
+
+            <div class="max-w-3xl mx-auto">
+              <div class="text-[11px] sm:text-xs font-black uppercase tracking-widest text-purple-300 mb-1.5">Letras já tentadas</div>
+              <div id="tried-letters" class="flex flex-wrap items-center justify-center gap-1.5 min-h-[2rem]"><span class="text-sm text-purple-300/70 font-bold">Nenhuma letra ainda — apertem os botões!</span></div>
+            </div>
+          </div>
+
+          <!-- PÓDIO DA PALAVRA (rodada encerrada) -->
+          <div id="stage-roundover-panel" class="hidden text-center space-y-4 sm:space-y-5">
+            <div class="text-6xl sm:text-7xl leading-none">🏆</div>
+            <div id="roundover-title" class="text-3xl sm:text-5xl font-black text-yellow-300 leading-tight">JOGADOR 1 ACERTOU A PALAVRA!</div>
+            <div class="bg-purple-950/70 border-2 border-yellow-400/60 rounded-3xl px-4 py-3 sm:px-6 sm:py-4 max-w-3xl mx-auto">
+              <div class="text-[11px] sm:text-xs font-black uppercase tracking-widest text-purple-300">A palavra era</div>
+              <div id="roundover-word" class="text-3xl sm:text-5xl font-black text-white tracking-widest">GELADEIRA</div>
+              <div id="roundover-subtitle" class="text-sm sm:text-lg font-bold text-purple-200 mt-1">Bônus de 90 pontos!</div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 max-w-xl mx-auto">
+              <div class="bg-red-950/60 border-2 border-red-500/60 rounded-2xl p-3">
+                <div id="final-p1-name" class="text-sm sm:text-lg font-black text-white uppercase">🦁 Jogador 1</div>
+                <div id="final-p1-score" class="text-2xl sm:text-3xl font-black text-yellow-300">0 pts</div>
+              </div>
+              <div class="bg-blue-950/60 border-2 border-blue-500/60 rounded-2xl p-3">
+                <div id="final-p2-name" class="text-sm sm:text-lg font-black text-white uppercase">🦈 Jogador 2</div>
+                <div id="final-p2-score" class="text-2xl sm:text-3xl font-black text-yellow-300">0 pts</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rodapé do palco -->
+        <div class="flex flex-wrap gap-2 justify-center border-t border-purple-700/40 pt-4">
+          <button onclick="nextWord()" class="gold-gradient text-black font-black py-2.5 px-5 rounded-2xl text-sm shadow-lg hover:brightness-110 active:scale-95 transition">➡️ Próxima palavra</button>
+          <button onclick="goToLobby()" class="bg-slate-700 hover:bg-slate-600 text-white font-black py-2.5 px-5 rounded-2xl text-sm shadow-lg active:scale-95 transition">🏠 Tela Inicial</button>
+          <button onclick="resetFullGame()" class="bg-red-950 hover:bg-red-900 text-red-200 border border-red-700/50 font-black py-2.5 px-5 rounded-2xl text-sm shadow-lg active:scale-95 transition">🔄 Zerar Placar</button>
+        </div>
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- CONTROLE DO APRESENTADOR (CELULAR)                              -->
+      <!-- =============================================================== -->
+      <div id="presenter-control-view" class="tv-card rounded-3xl p-4 sm:p-6 space-y-5 border-2 border-blue-400/50">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg sm:text-xl font-black text-white">📱 Controle do Apresentador</h2>
+          <span id="conn-dot-presenter" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0" title="Conectando..."></span>
+        </div>
+        <div id="conn-text" class="text-[11px] font-bold text-purple-300 -mt-3">Conectando...</div>
+
+        <!-- Cartão inicial do apresentador (só na espera) -->
+        <div id="presenter-home-card" class="bg-black/60 border-2 border-yellow-400/60 rounded-2xl p-4 space-y-3 text-center">
+          <div class="wl-logo-bg wl-logo-float w-16 h-16 rounded-2xl mx-auto shadow-xl border border-yellow-400/40"></div>
+          <div class="text-2xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-600">QUAL É A PALAVRA?</div>
+          <p class="text-xs text-purple-200 font-bold">🎪 Tela de espera — organize o jogo nas abas abaixo (jogadores, banco de palavras) e toque em Começar quando estiver pronto.</p>
+          <button onclick="startGame()" class="gold-gradient text-black font-black py-3.5 px-8 rounded-2xl text-base shadow-xl hover:brightness-110 active:scale-95 transition">▶️ COMEÇAR O JOGO</button>
+          <div id="presenter-countdown-chip" class="hidden bg-yellow-500/20 border border-yellow-400/60 rounded-xl px-3 py-2 text-sm font-black text-yellow-300">⏳ O jogo começa em <span id="presenter-countdown-number">5</span>...</div>
+        </div>
+
+        <!-- Aviso ao vivo: quem apertou o botão -->
+        <div id="presenter-live-buzzer-box" class="hidden rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 border-2 border-yellow-400 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl animate-ping">🚨</span>
+            <div>
+              <div class="text-xs font-bold uppercase text-yellow-300">Botão acionado:</div>
+              <div id="presenter-buzzed-player-name" class="text-xl sm:text-2xl font-black text-white">JOGADOR 1</div>
+            </div>
+          </div>
+          <div id="presenter-buzzed-player-action" class="text-sm font-bold text-yellow-200">Ele responde a primeira letra — toque na letra que ele disser no teclado abaixo.</div>
+        </div>
+
+        <!-- Abas do apresentador -->
+        <div class="flex gap-2">
+          <button onclick="switchPresenterTab('palavra')" data-tab-btn="palavra" class="flex-1 bg-yellow-500 text-black font-black py-2.5 rounded-xl text-xs sm:text-sm">🔤 Palavra</button>
+          <button onclick="switchPresenterTab('jogadores')" data-tab-btn="jogadores" class="flex-1 bg-purple-800 hover:bg-purple-700 text-white font-black py-2.5 rounded-xl text-xs sm:text-sm">👥 Jogadores</button>
+          <button onclick="switchPresenterTab('banco')" data-tab-btn="banco" class="flex-1 bg-purple-800 hover:bg-purple-700 text-white font-black py-2.5 rounded-xl text-xs sm:text-sm">📚 Banco</button>
+        </div>
+
+        <!-- ABA 1: PALAVRA (teclado, palpite, revelar, próxima) -->
+        <div id="presenter-tab-palavra" class="space-y-4">
+          <div class="bg-purple-950/60 border border-purple-700/40 rounded-2xl p-3 space-y-1">
+            <div class="text-[11px] font-bold text-purple-300 uppercase">Palavra da rodada <span class="text-purple-400 normal-case">(só o apresentador vê)</span></div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span id="presenter-secret-word" class="text-xl sm:text-2xl font-black text-yellow-300 tracking-widest">—</span>
+                <span id="presenter-secret-hint" class="block text-xs font-bold text-purple-200">Dica: —</span>
+              </div>
+              <div class="text-xs font-bold text-purple-200">Vez de: <span id="presenter-turn-label" class="text-yellow-300">—</span></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-bold text-purple-200 mb-2">⌨️ Toque na letra que o jogador disse:</div>
+            <div id="letter-keyboard" class="grid grid-cols-6 sm:grid-cols-7 gap-1.5"></div>
+          </div>
+
+          <div class="bg-black/50 border border-purple-500/40 rounded-2xl p-3 space-y-2">
+            <div class="text-xs font-bold text-purple-200">🎯 Adivinhar a palavra inteira</div>
+            <div class="flex gap-2">
+              <input id="guess-input" type="text" placeholder="Digite a palavra que o jogador disse..." autocomplete="off" class="flex-1 bg-black/70 border border-purple-500/50 rounded-xl px-3 py-2.5 text-sm text-white font-bold uppercase" />
+              <button onclick="confirmGuess()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-4 py-2.5 rounded-xl text-sm whitespace-nowrap">Conferir</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="focusGuessInput()" class="bg-yellow-500 hover:bg-yellow-400 text-black font-black px-3 py-2 rounded-xl text-xs">🎯 Adivinhar a palavra</button>
+              <button id="cancel-guess-btn" onclick="cancelGuess()" class="hidden bg-gray-800 hover:bg-gray-700 text-white font-bold px-3 py-2 rounded-xl text-xs">✖ Cancelar palpite</button>
+            </div>
+            <p class="text-[11px] text-purple-300">O palpite só vale quando um jogador apertou o botão para adivinhar. Palavra certa ganha a rodada na hora (+10 por letra); palavra errada tira 20 pontos.</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="triggerBuzzer(1)" class="bg-red-600 hover:bg-red-500 text-white font-black py-3 rounded-xl text-sm">🔴 Botão Jogador 1</button>
+            <button onclick="triggerBuzzer(2)" class="bg-blue-600 hover:bg-blue-500 text-white font-black py-3 rounded-xl text-sm">🔵 Botão Jogador 2</button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button onclick="revealWord()" class="bg-purple-800 hover:bg-purple-700 text-white font-black py-3 px-3 rounded-xl text-xs sm:text-sm">👁️ Revelar palavra</button>
+            <button onclick="nextWord()" class="gold-gradient text-black font-black py-3 px-3 rounded-xl text-xs sm:text-sm">➡️ Próxima palavra</button>
+            <button onclick="goToLobby()" class="bg-slate-700 hover:bg-slate-600 text-white font-black py-3 px-3 rounded-xl text-xs sm:text-sm">🏠 Tela Inicial</button>
+            <button onclick="resetFullGame()" class="bg-red-950 hover:bg-red-900 text-red-200 border border-red-700/50 font-black py-3 px-3 rounded-xl text-xs sm:text-sm">🔄 Zerar Placar</button>
+          </div>
+        </div>
+
+        <!-- ABA 2: JOGADORES -->
+        <div id="presenter-tab-jogadores" class="hidden space-y-4">
+          <div class="bg-purple-950/60 border border-purple-700/40 rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm sm:text-base font-black text-purple-200">👥 Jogadores</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="bg-red-950/40 border border-red-500/40 rounded-xl p-3 space-y-2">
+                <div class="text-xs font-black text-red-300">🦁 JOGADOR 1</div>
+                <input id="input-p1-name" type="text" maxlength="20" class="w-full bg-black/70 border border-red-500/50 rounded-xl px-3 py-2 text-sm text-white font-bold" placeholder="Nome do Jogador 1" />
+                <input id="input-p1-avatar" type="text" maxlength="4" class="w-full bg-black/70 border border-red-500/50 rounded-xl px-3 py-2 text-sm text-white" placeholder="Emoji 🦁" />
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-purple-200">Placar: <span id="score-edit-p1" class="text-yellow-300 text-base">0</span> pts</span>
+                  <span class="text-[10px] font-bold text-purple-300">Ajuste rápido:</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="adjustScore(1,-100)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">−100</button>
+                  <button onclick="adjustScore(1,-50)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">−50</button>
+                  <button onclick="adjustScore(1,-10)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">−10</button>
+                  <button onclick="adjustScore(1,10)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">+10</button>
+                  <button onclick="adjustScore(1,50)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">+50</button>
+                  <button onclick="adjustScore(1,100)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">+100</button>
+                </div>
+                <div class="flex gap-1.5">
+                  <input id="score-exact-p1" type="number" class="flex-1 min-w-0 bg-black/70 border border-red-500/50 rounded-xl px-3 py-1.5 text-sm text-white" placeholder="Total exato" />
+                  <button onclick="setScoreExact(1)" class="bg-yellow-500 hover:bg-yellow-400 text-black font-black px-3 py-1.5 rounded-xl text-xs">Definir</button>
+                </div>
+              </div>
+              <div class="bg-blue-950/40 border border-blue-500/40 rounded-xl p-3 space-y-2">
+                <div class="text-xs font-black text-blue-300">🦈 JOGADOR 2</div>
+                <input id="input-p2-name" type="text" maxlength="20" class="w-full bg-black/70 border border-blue-500/50 rounded-xl px-3 py-2 text-sm text-white font-bold" placeholder="Nome do Jogador 2" />
+                <input id="input-p2-avatar" type="text" maxlength="4" class="w-full bg-black/70 border border-blue-500/50 rounded-xl px-3 py-2 text-sm text-white" placeholder="Emoji 🦈" />
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-purple-200">Placar: <span id="score-edit-p2" class="text-yellow-300 text-base">0</span> pts</span>
+                  <span class="text-[10px] font-bold text-purple-300">Ajuste rápido:</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="adjustScore(2,-100)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">−100</button>
+                  <button onclick="adjustScore(2,-50)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">−50</button>
+                  <button onclick="adjustScore(2,-10)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">−10</button>
+                  <button onclick="adjustScore(2,10)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">+10</button>
+                  <button onclick="adjustScore(2,50)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">+50</button>
+                  <button onclick="adjustScore(2,100)" class="bg-gray-800 hover:bg-gray-700 text-white font-black px-2.5 py-1.5 rounded-lg text-xs">+100</button>
+                </div>
+                <div class="flex gap-1.5">
+                  <input id="score-exact-p2" type="number" class="flex-1 min-w-0 bg-black/70 border border-blue-500/50 rounded-xl px-3 py-1.5 text-sm text-white" placeholder="Total exato" />
+                  <button onclick="setScoreExact(2)" class="bg-yellow-500 hover:bg-yellow-400 text-black font-black px-3 py-1.5 rounded-xl text-xs">Definir</button>
+                </div>
+              </div>
+            </div>
+            <button onclick="savePlayersConfig()" class="w-full gold-gradient text-black font-black py-3 rounded-2xl text-sm shadow-lg hover:brightness-110 active:scale-95 transition">💾 Salvar Jogadores</button>
+          </div>
+        </div>
+
+        <!-- ABA 3: BANCO DE PALAVRAS -->
+        <div id="presenter-tab-banco" class="hidden space-y-4">
+          <div class="bg-purple-950/60 border border-purple-700/40 rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm sm:text-base font-black text-purple-200">📚 Banco de palavras <span id="bank-count-badge" class="text-yellow-300">22 palavras</span></h3>
+            <div class="space-y-2">
+              <input id="new-word-input" type="text" placeholder="Nova palavra (ex.: GELADEIRA)" autocomplete="off" class="w-full bg-black/70 border border-purple-500/50 rounded-xl px-3 py-2.5 text-sm text-white font-bold uppercase" />
+              <input id="new-hint-input" type="text" placeholder="Dica da palavra (ex.: Um item da cozinha?)" class="w-full bg-black/70 border border-purple-500/50 rounded-xl px-3 py-2.5 text-sm text-white" />
+              <button onclick="addWordToBank()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-2xl text-sm shadow-lg active:scale-95 transition">➕ Adicionar palavra</button>
+              <p class="text-[11px] text-purple-300">Só letras de A a Z (sem acento, sem número). Acentos são removidos sozinhos: "SOFÁ" vira "SOFA".</p>
+            </div>
+            <div id="bank-list" class="space-y-1.5 max-h-72 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // QUAL É A PALAVRA? — adivinhe a palavra letra por letra (ESP32 + Firebase)
+    // Projeto separado do Game Show. Firebase: mesmo projeto golagolwl.
+    //   /palavra/estado  -> estado completo do jogo (só o palco/TV escreve)
+    //   /palavra/comando -> comandos do apresentador (slot único)
+    //   /gameshow/buzzer -> botões físicos da ESP32 (MESMO do Game Show,
+    //                        mesmo sketch — não precisa regravar nada)
+    // =========================================================================
+    const FIREBASE_CONFIG = { apiKey: "AIzaSyBgg_bW_Q6Zq2sK_-iWS4LNRqhFEPX-KHQ", authDomain: "golagolwl.firebaseapp.com", databaseURL: "https://golagolwl-default-rtdb.firebaseio.com", projectId: "golagolwl", storageBucket: "golagolwl.firebasestorage.app", messagingSenderId: "451164616996", appId: "1:451164616996:web:8c1b6bd3edfbe03f885bb1" };
+    const GS_PATH = 'palavra';
+    const BUZZER_PATH = 'gameshow';
+    let FB = { db: null, connected: false, ready: false };
+    let fbStateLoaded = false;
+    let lastBuzzAt = 0;
+    let lastCmdSeq = '';
+    let comandoListenerPrimed = false;
+    let buzzerListenerPrimed = false;
+    let countdownInterval = null;
+    let countdownDeadline = null;
+    let buzzFlashTimeout = null;
+    let letterFlashTimeout = null;
+    let lastShownBuzz = null;
+    let lastShownFlashAt = 0;
+
+    // Banco inicial: pergunta/dica + palavra (sem acento, só A–Z).
+    const DEFAULT_BANK = [
+      { word: 'GELADEIRA', hint: 'Um item da cozinha?' },
+      { word: 'FOGAO', hint: 'Um item da cozinha?' },
+      { word: 'LIQUIDIFICADOR', hint: 'Um item da cozinha?' },
+      { word: 'MICROONDAS', hint: 'Um item da cozinha?' },
+      { word: 'SOFA', hint: 'Um item da sala?' },
+      { word: 'TELEVISAO', hint: 'Um item da sala?' },
+      { word: 'ABAJUR', hint: 'Um item da sala?' },
+      { word: 'CADERNO', hint: 'Um item da escola?' },
+      { word: 'MOCHILA', hint: 'Um item da escola?' },
+      { word: 'LAPIS', hint: 'Um item da escola?' },
+      { word: 'BANANA', hint: 'Uma fruta?' },
+      { word: 'MORANGO', hint: 'Uma fruta?' },
+      { word: 'ABACAXI', hint: 'Uma fruta?' },
+      { word: 'ELEFANTE', hint: 'Um animal?' },
+      { word: 'GIRAFA', hint: 'Um animal?' },
+      { word: 'CACHORRO', hint: 'Um animal?' },
+      { word: 'MEDICO', hint: 'Uma profissão?' },
+      { word: 'PROFESSOR', hint: 'Uma profissão?' },
+      { word: 'BOMBEIRO', hint: 'Uma profissão?' },
+      { word: 'CHAVE', hint: 'Um objeto do dia a dia?' },
+      { word: 'ESPELHO', hint: 'Um objeto do dia a dia?' },
+      { word: 'RELOGIO', hint: 'Um objeto do dia a dia?' },
+      { word: 'PANELA', hint: 'Um item da cozinha?' },
+      { word: 'COLHER', hint: 'Um item da cozinha?' },
+      { word: 'GARFO', hint: 'Um item da cozinha?' },
+      { word: 'PRATO', hint: 'Um item da cozinha?' },
+      { word: 'COPO', hint: 'Um item da cozinha?' },
+      { word: 'FRIGIDEIRA', hint: 'Um item da cozinha?' },
+      { word: 'BULE', hint: 'Um item da cozinha?' },
+      { word: 'TIGELA', hint: 'Um item da cozinha?' },
+      { word: 'CAMA', hint: 'Um item do quarto?' },
+      { word: 'TRAVESSEIRO', hint: 'Um item do quarto?' },
+      { word: 'COBERTOR', hint: 'Um item do quarto?' },
+      { word: 'ARMARIO', hint: 'Um item do quarto?' },
+      { word: 'LAMPADA', hint: 'Um item da casa?' },
+      { word: 'TAPETE', hint: 'Um item da casa?' },
+      { word: 'QUADRO', hint: 'Um item da casa?' },
+      { word: 'JANELA', hint: 'Um item da casa?' },
+      { word: 'LARANJA', hint: 'Uma fruta?' },
+      { word: 'UVA', hint: 'Uma fruta?' },
+      { word: 'MANGA', hint: 'Uma fruta?' },
+      { word: 'MELANCIA', hint: 'Uma fruta?' },
+      { word: 'LIMAO', hint: 'Uma fruta?' },
+      { word: 'GOIABA', hint: 'Uma fruta?' },
+      { word: 'LEAO', hint: 'Um animal?' },
+      { word: 'TIGRE', hint: 'Um animal?' },
+      { word: 'MACACO', hint: 'Um animal?' },
+      { word: 'CAVALO', hint: 'Um animal?' },
+      { word: 'GALINHA', hint: 'Um animal?' },
+      { word: 'PEIXE', hint: 'Um animal?' },
+      { word: 'PASSARO', hint: 'Um animal?' },
+      { word: 'COELHO', hint: 'Um animal?' },
+      { word: 'COZINHEIRO', hint: 'Uma profissão?' },
+      { word: 'MOTORISTA', hint: 'Uma profissão?' },
+      { word: 'ENFERMEIRO', hint: 'Uma profissão?' },
+      { word: 'PINTOR', hint: 'Uma profissão?' },
+      { word: 'JORNALISTA', hint: 'Uma profissão?' },
+      { word: 'CANTOR', hint: 'Uma profissão?' },
+      { word: 'BORRACHA', hint: 'Um item da escola?' },
+      { word: 'REGUA', hint: 'Um item da escola?' },
+      { word: 'TESOURA', hint: 'Um item da escola?' },
+      { word: 'LIVRO', hint: 'Um item da escola?' },
+      { word: 'BOLO', hint: 'Uma coisa de festa de aniversário?' },
+      { word: 'BRIGADEIRO', hint: 'Uma coisa de festa de aniversário?' },
+      { word: 'PIPOCA', hint: 'Uma coisa de festa de aniversário?' },
+      { word: 'BALAO', hint: 'Uma coisa de festa de aniversário?' },
+      { word: 'PRESENTE', hint: 'Uma coisa de festa de aniversário?' },
+      { word: 'CONVITE', hint: 'Uma coisa de festa de aniversário?' },
+      { word: 'FLAMENGO', hint: 'Do time do Flamengo?' },
+      { word: 'MARACANA', hint: 'Do time do Flamengo?' },
+      { word: 'RUBRONEGRO', hint: 'Do time do Flamengo?' },
+      { word: 'MENGAO', hint: 'Do time do Flamengo?' },
+      { word: 'TAMAGOTCHI', hint: 'Um brinquedo dos anos 90?' },
+      { word: 'IOIO', hint: 'Um brinquedo dos anos 90?' },
+      { word: 'PIAO', hint: 'Um brinquedo dos anos 90?' },
+      { word: 'BAMBOLE', hint: 'Um brinquedo dos anos 90?' },
+      { word: 'BOLINHA DE GUDE', hint: 'Um brinquedo dos anos 90?' },
+      { word: 'ORKUT', hint: 'Uma coisa dos anos 2000?' },
+      { word: 'VIDEOGAME', hint: 'Uma coisa dos anos 2000?' },
+      { word: 'FITA', hint: 'Uma coisa dos anos 2000?' },
+      { word: 'DISQUETE', hint: 'Uma coisa dos anos 2000?' },
+      { word: 'CELULAR', hint: 'Um objeto do dia a dia?' },
+      { word: 'COMPUTADOR', hint: 'Um objeto do dia a dia?' },
+      { word: 'CHAVEIRO', hint: 'Um objeto do dia a dia?' },
+      { word: 'OCULOS', hint: 'Um objeto do dia a dia?' },
+      { word: 'TELEFONE', hint: 'Um objeto do dia a dia?' },
+      { word: 'RADIO', hint: 'Um objeto do dia a dia?' },
+    ];
+
+    let appState = {
+      role: 'host', // 'host' | 'presenter' | 'hybrid'
+      roomId: 'PALAVRA',
+      mode: 'lobby', // 'lobby' | 'playing' | 'roundover'
+      players: {
+        1: { name: 'Jogador 1', avatar: '🦁', score: 0 },
+        2: { name: 'Jogador 2', avatar: '🦈', score: 0 }
+      },
+      bank: JSON.parse(JSON.stringify(DEFAULT_BANK)),
+      playedIndices: [], // índices do banco já sorteados (zera quando o banco esgota)
+      currentIndex: -1,
+      hint: '',
+      word: '',
+      revealed: [], // um por caractere da palavra (espaço já nasce revelado)
+      triedLetters: [], // [{l: 'A', ok: true}]
+      buzzedPlayer: null, // quem apertou o botão por último
+      turnPlayer: null, // de quem é a vez de dar a próxima letra
+      phase: 'waitBuzz', // 'waitBuzz' | 'letter' | 'guess' | 'roundover'
+      lastFlash: null, // {kind, player, text, sub, at} — flash central
+      roundWinner: null, // 1 | 2 | null (null = palavra revelada sem vencedor)
+      roundOver: false,
+      countdown: null, // contagem regressiva de 5s (null = desligada)
+    };
+
+    // =========================================================================
+    // 1. UTILIDADES
+    // =========================================================================
+    function normalizeWord(raw) {
+      return (raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim();
+    }
+    function letterCount(word) { return (word.match(/[A-Z]/g) || []).length; }
+    function wordComplete() {
+      return appState.word.split('').every((ch, i) => ch === ' ' || appState.revealed[i]);
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function showToast(msg, type) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = { success: 'bg-emerald-600', error: 'bg-red-600', info: 'bg-purple-700' };
+      const div = document.createElement('div');
+      div.className = `${colors[type] || colors.info} text-white font-bold px-4 py-3 rounded-2xl shadow-xl text-sm pointer-events-auto`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => { div.remove(); }, 3500);
+    }
+
+    // =========================================================================
+    // 2. FIREBASE
+    // =========================================================================
+    function initFirebase() {
+      try {
+        if (typeof firebase === 'undefined' || !firebase.initializeApp) throw new Error('SDK do Firebase não carregou');
+        if (!firebase.apps || firebase.apps.length === 0) firebase.initializeApp(FIREBASE_CONFIG);
+        FB.db = firebase.database();
+        FB.ready = true;
+
+        FB.db.ref('.info/connected').on('value', (snap) => {
+          FB.connected = snap.val() === true;
+          updateConnectionPill(FB.connected ? 'green' : 'red',
+            FB.connected ? 'Firebase Online • Sala PALAVRA' : 'Sem conexão com o Firebase');
+        });
+
+        // Estado do jogo: o apresentador aplica ao vivo; o palco aplica só na
+        // primeira carga (para retomar o jogo se a TV recarregar no meio).
+        FB.db.ref(GS_PATH + '/estado').on('value', (snap) => {
+          const st = snap.val();
+          if (!st) return;
+          if (appState.role === 'presenter' || !fbStateLoaded) applyRemoteState(st);
+          fbStateLoaded = true;
+        });
+
+        // Comandos do apresentador: só o palco executa.
+        FB.db.ref(GS_PATH + '/comando').on('value', (snap) => {
+          const cmd = snap.val();
+          if (appState.role === 'presenter') return;
+          // Na primeira leitura, só registra o comando já salvo e NÃO executa:
+          // sem isso, o último comando executava de novo toda vez que a TV
+          // abria. EXCEÇÃO: um RESET_GAME enviado há pouco (TV fechada na
+          // hora do toque em "Zerar Placar") executa na abertura — zerar
+          // duas vezes não faz mal, e o comando não pode se perder.
+          if (!comandoListenerPrimed) {
+            comandoListenerPrimed = true;
+            if (cmd && cmd.seq) lastCmdSeq = cmd.seq;
+            if (cmd && cmd.type === 'RESET_GAME' && cmd.enviadoEm && (Date.now() - cmd.enviadoEm) < 10 * 60 * 1000) {
+              handlePresenterCommandOnHost(cmd);
+            }
+            return;
+          }
+          if (!cmd || !cmd.type) return;
+          if (cmd.seq && cmd.seq === lastCmdSeq) return;
+          lastCmdSeq = cmd.seq || '';
+          handlePresenterCommandOnHost(cmd);
+        });
+
+        // Buzzer: MESMO caminho do Game Show (/gameshow/buzzer) — o ESP32
+        // é o mesmo, o sketch é o mesmo, não precisa regravar nada.
+        // Só o palco decide; o apresentador manda BUZZER pelo /palavra/comando.
+        FB.db.ref(BUZZER_PATH + '/buzzer').on('value', (snap) => {
+          const b = snap.val();
+          if (appState.role === 'presenter') return;
+          // Na primeira leitura, só registra o aperto já salvo e NÃO dispara:
+          // sem isso, um aperto antigo guardado no banco disparava de novo
+          // toda vez que a TV abria.
+          if (!buzzerListenerPrimed) {
+            buzzerListenerPrimed = true;
+            if (b && b.apertadoEm) lastBuzzAt = b.apertadoEm;
+            return;
+          }
+          if (!b || !b.jogador) return;
+          const at = b.apertadoEm || 0;
+          if (at && at <= lastBuzzAt) return; // ignora repetição do mesmo aperto
+          lastBuzzAt = at || Date.now();
+          triggerBuzzer(b.jogador);
+        });
+      } catch (e) {
+        console.error('Firebase não iniciou:', e);
+        updateConnectionPill('red', 'Firebase indisponível — modo local');
+      }
+    }
+
+    function applyRemoteState(st) {
+      const role = appState.role;
+      appState = Object.assign({}, appState, st, { role });
+      if (!appState.players) appState.players = { 1: { name: 'Jogador 1', avatar: '🦁', score: 0 }, 2: { name: 'Jogador 2', avatar: '🦈', score: 0 } };
+      if (!Array.isArray(appState.bank)) appState.bank = JSON.parse(JSON.stringify(DEFAULT_BANK));
+      if (!Array.isArray(appState.playedIndices)) appState.playedIndices = [];
+      if (!Array.isArray(appState.revealed)) appState.revealed = [];
+      if (!Array.isArray(appState.triedLetters)) appState.triedLetters = [];
+      renderAllUI();
+    }
+
+    // =========================================================================
+    // 3. INICIALIZAÇÃO & PAPÉIS
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSavedData();
+      setupKeyboardAndGpioListeners();
+      initFirebase();
+
+      // O primeiro toque em qualquer lugar da tela destrava o áudio
+      // (necessário para os sons na TV).
+      const unlockOnFirstTap = () => { unlockAudioContext(); document.removeEventListener('pointerdown', unlockOnFirstTap); };
+      document.addEventListener('pointerdown', unlockOnFirstTap);
+
+      // Verifica se o celular abriu via QR Code (?papel=apresentador ou ?host=...)
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('papel') === 'apresentador' || urlParams.get('host')) {
+        startAsPresenter('PALAVRA');
+      }
+    });
+
+    function loadSavedData() {
+      try {
+        const savedPlayers = localStorage.getItem('palavra_players');
+        if (savedPlayers) appState.players = JSON.parse(savedPlayers);
+      } catch (e) {}
+      try {
+        const savedBank = localStorage.getItem('palavra_bank');
+        if (savedBank) {
+          const bank = JSON.parse(savedBank);
+          if (Array.isArray(bank) && bank.length) appState.bank = bank;
+        }
+      } catch (e) {}
+    }
+
+    function saveBank() {
+      try { localStorage.setItem('palavra_bank', JSON.stringify(appState.bank)); } catch (e) {}
+    }
+
+    function startAsHost() {
+      unlockAudioContext();
+      appState.role = 'host';
+      appState.roomId = 'PALAVRA';
+      enterMainApp();
+      resetViewToLobbyOnOpen();
+      broadcastState();
+    }
+
+    function startAsPresenterManual() {
+      startAsPresenter('PALAVRA');
+    }
+
+    function startAsPresenter(targetRoomId) {
+      unlockAudioContext();
+      appState.role = 'presenter';
+      appState.roomId = 'PALAVRA';
+      enterMainApp();
+    }
+
+    function startAsHybrid() {
+      unlockAudioContext();
+      appState.role = 'hybrid';
+      appState.roomId = 'PALAVRA';
+      enterMainApp();
+      resetViewToLobbyOnOpen();
+      broadcastState();
+      showToast('Modo Tela Única ativado! Você também pode abrir o controle no celular.', 'info');
+    }
+
+    /* Abrir a tela sempre cai na tela inicial (espera), com a logo:
+       o jogo só começa quando o apresentador toca em COMEÇAR. O que
+       estava salvo (jogadores, banco, placar) continua. */
+    function resetViewToLobbyOnOpen() {
+      stopCountdown();
+      appState.mode = 'lobby';
+      appState.phase = 'waitBuzz';
+      appState.buzzedPlayer = null;
+      appState.turnPlayer = null;
+      appState.lastFlash = null;
+      renderAllUI(); // mostra a tela de espera (logo) em vez da palavra
+    }
+
+    function enterMainApp() {
+      document.getElementById('role-selection-screen').classList.add('hidden');
+      document.getElementById('main-app').classList.remove('hidden');
+
+      // Modo palco/TV: tudo cabe numa só tela, sem rolar (o apresentador
+      // no celular e o modo tela única continuam rolando normal)
+      document.body.classList.toggle('tv-fit', appState.role === 'host');
+
+      const roleBadge = document.getElementById('role-badge');
+      const stageView = document.getElementById('stage-tv-view');
+      const presenterView = document.getElementById('presenter-control-view');
+
+      if (appState.role === 'host') {
+        if (roleBadge) roleBadge.textContent = '🖥️ PALCO / TV (FIREBASE)';
+        stageView.classList.remove('hidden');
+        presenterView.classList.add('hidden');
+      } else if (appState.role === 'presenter') {
+        if (roleBadge) roleBadge.textContent = '📱 CELULAR APRESENTADOR';
+        stageView.classList.add('hidden');
+        presenterView.classList.remove('hidden');
+      } else {
+        if (roleBadge) roleBadge.textContent = '⚡ TELA ÚNICA (TV + CONTROLE)';
+        stageView.classList.remove('hidden');
+        presenterView.classList.remove('hidden');
+      }
+
+      // Preenche inputs de jogadores
+      document.getElementById('input-p1-name').value = appState.players[1].name;
+      document.getElementById('input-p1-avatar').value = appState.players[1].avatar;
+      document.getElementById('input-p2-name').value = appState.players[2].name;
+      document.getElementById('input-p2-avatar').value = appState.players[2].avatar;
+
+      renderAllUI();
+    }
+
+    function broadcastState() {
+      if (appState.role === 'presenter') return; // só o palco escreve o estado
+      if (FB.db) {
+        FB.db.ref(GS_PATH + '/estado').set(JSON.parse(JSON.stringify(appState)))
+          .catch((e) => console.warn('Falha ao gravar estado no Firebase:', e));
+      }
+    }
+
+    function sendActionToHost(actionObj) {
+      if (appState.role === 'presenter') {
+        if (FB.db) {
+          const cmd = Object.assign({}, actionObj, {
+            seq: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+            enviadoEm: Date.now()
+          });
+          FB.db.ref(GS_PATH + '/comando').set(cmd);
+        } else {
+          showToast('Sem conexão com o Firebase!', 'error');
+        }
+      } else {
+        handlePresenterCommandOnHost(actionObj);
+      }
+    }
+
+    function updateConnectionPill(color, text) {
+      const dots = [document.getElementById('conn-dot'), document.getElementById('conn-dot-presenter')].filter(Boolean);
+      const dotClass = 'w-2.5 h-2.5 rounded-full shrink-0 ' + (
+        color === 'green' ? 'bg-emerald-400' :
+        color === 'red' ? 'bg-red-500' : 'bg-yellow-400 animate-pulse'
+      );
+      dots.forEach((dot) => { dot.className = dotClass; dot.title = text; });
+      const label = document.getElementById('conn-text');
+      if (label) label.textContent = text;
+    }
+
+    function copyShareLink() {
+      const link = location.origin + location.pathname + '?papel=apresentador';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => showToast('Link do apresentador copiado!', 'success'));
+      } else {
+        showToast(link, 'info');
+      }
+    }
+
+    // =========================================================================
+    // 4. CONTAGEM REGRESSIVA DE 5s (deadline: se a aba dormir, termina na hora)
+    // =========================================================================
+    function startGameCountdown() {
+      stopCountdown();
+      countdownDeadline = Date.now() + 5000;
+      appState.countdown = 5;
+      broadcastState();
+      renderAllUI();
+      countdownInterval = setInterval(() => {
+        const remaining = Math.ceil((countdownDeadline - Date.now()) / 1000);
+        if (remaining <= 0) {
+          stopCountdown();
+          drawWord(); // contagem acabou: sorteia a primeira palavra
+          return;
+        }
+        if (remaining !== appState.countdown) {
+          appState.countdown = remaining;
+          broadcastState();
+          renderAllUI();
+        }
+      }, 250);
+    }
+
+    function stopCountdown() {
+      if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+      countdownDeadline = null;
+      appState.countdown = null;
+    }
+
+    // =========================================================================
+    // 5. FLUXO DO JOGO
+    // =========================================================================
+    function startGame() {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'START_GAME' }); return; }
+      if (appState.mode === 'playing') return;
+      if (!appState.bank.length) { showToast('Cadastre palavras primeiro na aba Banco!', 'error'); return; }
+      startGameCountdown();
+    }
+
+    function drawWord() {
+      const bank = appState.bank;
+      if (!bank.length) { showToast('Cadastre palavras primeiro na aba Banco!', 'error'); return false; }
+      // Sorteia uma palavra ainda não jogada; quando o banco esgota, reembaralha.
+      let candidates = bank.map((_, i) => i).filter(i => !appState.playedIndices.includes(i));
+      if (!candidates.length) {
+        appState.playedIndices = [];
+        candidates = bank.map((_, i) => i);
+      }
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      appState.playedIndices = [...appState.playedIndices, pick];
+      startRound(pick);
+      return true;
+    }
+
+    function startRound(idx) {
+      const entry = appState.bank[idx];
+      appState.currentIndex = idx;
+      appState.hint = entry.hint;
+      appState.word = entry.word;
+      appState.revealed = entry.word.split('').map(ch => ch === ' ');
+      appState.triedLetters = [];
+      appState.buzzedPlayer = null;
+      appState.turnPlayer = null;
+      appState.phase = 'waitBuzz';
+      appState.lastFlash = null;
+      appState.roundWinner = null;
+      appState.roundOver = false;
+      appState.mode = 'playing';
+      broadcastState();
+      renderAllUI();
+    }
+
+    function triggerBuzzer(playerNum) {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'BUZZER', playerNum }); return; }
+      // O botão só vale durante a rodada, depois da contagem.
+      if (appState.mode !== 'playing') return;
+      if (appState.countdown != null) return;
+      if (appState.buzzedPlayer !== null) return; // já tem alguém na vez
+      if (appState.phase === 'roundover') return;
+      unlockAudioContext();
+      appState.buzzedPlayer = playerNum;
+      if (appState.phase === 'waitBuzz') {
+        // Primeiro aperto da rodada: quem apertou responde a PRIMEIRA letra.
+        appState.turnPlayer = playerNum;
+        appState.phase = 'letter';
+      } else if (appState.phase === 'letter') {
+        // Depois da primeira letra, o botão serve para tentar adivinhar
+        // a palavra inteira, a qualquer momento.
+        appState.phase = 'guess';
+      } else {
+        return;
+      }
+      playSound(playerNum === 1 ? 'buzzer1' : 'buzzer2');
+      broadcastState();
+      renderAllUI();
+    }
+
+    function judgeLetter(letter) {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'JUDGE_LETTER', letter }); return; }
+      if (appState.mode !== 'playing' || appState.phase !== 'letter') return;
+      const giver = appState.turnPlayer;
+      if (!giver) return;
+      letter = (letter || '').toUpperCase();
+      if (!/^[A-Z]$/.test(letter)) return;
+      if (appState.triedLetters.some(t => t.l === letter)) { showToast('Essa letra já foi tentada!', 'info'); return; }
+      const positions = [];
+      appState.word.split('').forEach((ch, i) => { if (ch === letter) positions.push(i); });
+      if (positions.length) {
+        // Letra certa: revela TODAS as ocorrências, +10 por ocorrência.
+        positions.forEach(i => { appState.revealed[i] = true; });
+        const pts = 10 * positions.length;
+        appState.players[giver].score += pts;
+        appState.triedLetters.push({ l: letter, ok: true });
+        playSound('correct');
+        if (wordComplete()) {
+          // A última letra escondida foi revelada: quem revelou completa
+          // a palavra e ganha a rodada (com o bônus de 10 por letra).
+          winRound(giver, 'letter');
+        } else {
+          appState.lastFlash = { kind: 'letter-ok', player: giver, text: `LETRA CERTA! +${pts}`, sub: `A letra ${letter} aparece ${positions.length}x`, at: Date.now() };
+          // Depois de cada letra julgada, a vez passa AUTOMATICAMENTE
+          // para o outro jogador (sem precisar apertar o botão).
+          appState.turnPlayer = giver === 1 ? 2 : 1;
+          appState.buzzedPlayer = null;
+          broadcastState();
+          renderAllUI();
+        }
+      } else {
+        appState.players[giver].score -= 10;
+        appState.triedLetters.push({ l: letter, ok: false });
+        playSound('wrong');
+        appState.lastFlash = { kind: 'letter-bad', player: giver, text: 'LETRA ERRADA! −10', sub: `Não tem ${letter} na palavra`, at: Date.now() };
+        appState.turnPlayer = giver === 1 ? 2 : 1;
+        appState.buzzedPlayer = null;
+        broadcastState();
+        renderAllUI();
+      }
+    }
+
+    function winRound(player, how) {
+      const bonus = 10 * letterCount(appState.word);
+      appState.players[player].score += bonus;
+      appState.revealed = appState.word.split('').map(() => true);
+      appState.roundWinner = player;
+      appState.roundOver = true;
+      appState.phase = 'roundover';
+      appState.mode = 'roundover';
+      appState.buzzedPlayer = null;
+      appState.lastFlash = {
+        kind: 'round-win', player,
+        text: how === 'guess' ? `ACERTOU A PALAVRA! +${bonus}` : `COMPLETOU A PALAVRA! +${bonus}`,
+        sub: appState.word, at: Date.now()
+      };
+      playSound('victory');
+      broadcastState();
+      renderAllUI();
+    }
+
+    function judgeGuess(rawWord) {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'GUESS_WORD', word: rawWord }); return; }
+      if (appState.mode !== 'playing' || appState.phase !== 'guess') return;
+      const guesser = appState.buzzedPlayer;
+      if (!guesser) return;
+      const guess = normalizeWord(rawWord);
+      if (!guess) { showToast('Digite a palavra que o jogador disse!', 'error'); return; }
+      if (guess === appState.word) {
+        // Palavra certa: ganha a rodada na hora + bônus de 10 por letra.
+        winRound(guesser, 'guess');
+      } else {
+        appState.players[guesser].score -= 20;
+        playSound('wrong');
+        appState.lastFlash = { kind: 'guess-bad', player: guesser, text: 'PALAVRA ERRADA! −20', sub: `"${guess}" não é a palavra`, at: Date.now() };
+        // Palavra errada: a vez da próxima letra passa para o outro jogador.
+        appState.buzzedPlayer = null;
+        appState.turnPlayer = guesser === 1 ? 2 : 1;
+        appState.phase = 'letter';
+        broadcastState();
+        renderAllUI();
+      }
+    }
+
+    function confirmGuess() {
+      const input = document.getElementById('guess-input');
+      const value = input ? input.value : '';
+      judgeGuess(value);
+      if (input) input.value = '';
+    }
+
+    function focusGuessInput() {
+      const input = document.getElementById('guess-input');
+      if (input) { input.focus(); input.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    }
+
+    function cancelGuess() {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'CANCEL_GUESS' }); return; }
+      if (appState.phase !== 'guess') return;
+      appState.buzzedPlayer = null;
+      appState.phase = 'letter';
+      broadcastState();
+      renderAllUI();
+    }
+
+    function revealWord() {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'REVEAL_WORD' }); return; }
+      if (appState.mode !== 'playing') return;
+      appState.revealed = appState.word.split('').map(() => true);
+      appState.roundWinner = null;
+      appState.roundOver = true;
+      appState.phase = 'roundover';
+      appState.mode = 'roundover';
+      appState.buzzedPlayer = null;
+      appState.lastFlash = { kind: 'reveal', player: null, text: 'PALAVRA REVELADA!', sub: appState.word, at: Date.now() };
+      playSound('skip');
+      broadcastState();
+      renderAllUI();
+    }
+
+    function nextWord() {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'NEXT_WORD' }); return; }
+      drawWord(); // mantém o placar; sorteia outra palavra
+    }
+
+    function goToLobby() {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'GO_TO_LOBBY' }); return; }
+      stopCountdown();
+      appState.mode = 'lobby';
+      appState.phase = 'waitBuzz';
+      appState.buzzedPlayer = null;
+      appState.turnPlayer = null;
+      appState.lastFlash = null;
+      broadcastState();
+      renderAllUI();
+    }
+
+    function resetFullGame() {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'RESET_GAME' }); return; }
+      stopCountdown();
+      appState.players[1].score = 0;
+      appState.players[2].score = 0;
+      appState.mode = 'lobby';
+      appState.phase = 'waitBuzz';
+      appState.currentIndex = -1;
+      appState.word = '';
+      appState.hint = '';
+      appState.revealed = [];
+      appState.triedLetters = [];
+      appState.playedIndices = [];
+      appState.buzzedPlayer = null;
+      appState.turnPlayer = null;
+      appState.lastFlash = null;
+      appState.roundWinner = null;
+      appState.roundOver = false;
+      broadcastState();
+      renderAllUI();
+      showToast('Placar zerado — de volta à tela inicial!', 'info');
+    }
+
+    // =========================================================================
+    // 6. JOGADORES (nomes + ajuste de pontos)
+    // =========================================================================
+    function savePlayersConfig() {
+      const p1 = {
+        name: (document.getElementById('input-p1-name').value || 'Jogador 1').trim() || 'Jogador 1',
+        avatar: (document.getElementById('input-p1-avatar').value || '🦁').trim() || '🦁'
+      };
+      const p2 = {
+        name: (document.getElementById('input-p2-name').value || 'Jogador 2').trim() || 'Jogador 2',
+        avatar: (document.getElementById('input-p2-avatar').value || '🦈').trim() || '🦈'
+      };
+      if (appState.role === 'presenter') {
+        appState.players[1].name = p1.name; appState.players[1].avatar = p1.avatar;
+        appState.players[2].name = p2.name; appState.players[2].avatar = p2.avatar;
+        sendActionToHost({ type: 'SAVE_PLAYERS', p1, p2 });
+        renderAllUI();
+      } else {
+        appState.players[1].name = p1.name; appState.players[1].avatar = p1.avatar;
+        appState.players[2].name = p2.name; appState.players[2].avatar = p2.avatar;
+        try { localStorage.setItem('palavra_players', JSON.stringify(appState.players)); } catch (e) {}
+        broadcastState();
+        renderAllUI();
+      }
+      showToast('Jogadores salvos!', 'success');
+    }
+
+    function adjustScore(jogador, delta) {
+      if (appState.role === 'presenter') {
+        appState.players[jogador].score = (appState.players[jogador].score || 0) + delta;
+        sendActionToHost({ type: 'EDITAR_PONTOS', jogador, delta });
+        renderAllUI();
+        return;
+      }
+      const oldScore = appState.players[jogador].score || 0;
+      appState.players[jogador].score = oldScore + delta;
+      flashScoreEdit(jogador, delta);
+      broadcastState();
+      renderAllUI();
+    }
+
+    function setScoreExact(jogador) {
+      const input = document.getElementById('score-exact-p' + jogador);
+      const value = parseInt(input.value, 10);
+      if (isNaN(value)) { showToast('Digite um número para o total exato!', 'error'); return; }
+      if (appState.role === 'presenter') {
+        const oldScore = appState.players[jogador].score || 0;
+        appState.players[jogador].score = value;
+        sendActionToHost({ type: 'EDITAR_PONTOS', jogador, pontos: value });
+        renderAllUI();
+        return;
+      }
+      const oldScore = appState.players[jogador].score || 0;
+      appState.players[jogador].score = value;
+      flashScoreEdit(jogador, value - oldScore);
+      broadcastState();
+      renderAllUI();
+    }
+
+    function flashScoreEdit(jogador, delta) {
+      appState.lastFlash = {
+        kind: 'adjust', player: jogador,
+        text: `AJUSTE! ${delta > 0 ? '+' : ''}${delta}`,
+        sub: appState.players[jogador].name, at: Date.now()
+      };
+    }
+
+    // =========================================================================
+    // 7. BANCO DE PALAVRAS (cadastro do apresentador)
+    // =========================================================================
+    function addWordToBank() {
+      const word = normalizeWord(document.getElementById('new-word-input').value);
+      const hint = (document.getElementById('new-hint-input').value || '').trim();
+      if (!word || !/^[A-Z ]+$/.test(word) || letterCount(word) < 2) {
+        showToast('Palavra inválida: use só letras de A a Z (mínimo 2 letras).', 'error');
+        return;
+      }
+      if (!hint) { showToast('Escreva uma dica para a palavra!', 'error'); return; }
+      const bank = [...appState.bank, { word, hint }];
+      if (appState.role === 'presenter') {
+        appState.bank = bank; // aplica na hora no celular
+        sendActionToHost({ type: 'UPDATE_BANK', bank });
+        renderAllUI();
+      } else {
+        appState.bank = bank;
+        saveBank();
+        broadcastState();
+        renderAllUI();
+      }
+      document.getElementById('new-word-input').value = '';
+      document.getElementById('new-hint-input').value = '';
+      showToast(`"${word}" adicionada ao banco!`, 'success');
+    }
+
+    function removeWordFromBank(index) {
+      const bank = appState.bank.filter((_, i) => i !== index);
+      if (appState.role === 'presenter') {
+        appState.bank = bank;
+        sendActionToHost({ type: 'UPDATE_BANK', bank });
+        renderAllUI();
+      } else {
+        appState.bank = bank;
+        saveBank();
+        broadcastState();
+        renderAllUI();
+      }
+      showToast('Palavra removida do banco.', 'info');
+    }
+
+    // =========================================================================
+    // 8. COMANDOS DO APRESENTADOR (executados pelo palco)
+    // =========================================================================
+    function handlePresenterCommandOnHost(cmd) {
+      if (!cmd || !cmd.type) return;
+      switch (cmd.type) {
+        case 'BUZZER':
+          triggerBuzzer(cmd.playerNum);
+          break;
+        case 'START_GAME':
+          startGame();
+          break;
+        case 'JUDGE_LETTER':
+          judgeLetter(cmd.letter);
+          break;
+        case 'GUESS_WORD':
+          judgeGuess(cmd.word);
+          break;
+        case 'CANCEL_GUESS':
+          cancelGuess();
+          break;
+        case 'REVEAL_WORD':
+          revealWord();
+          break;
+        case 'NEXT_WORD':
+          nextWord();
+          break;
+        case 'GO_TO_LOBBY':
+          goToLobby();
+          break;
+        case 'RESET_GAME':
+          resetFullGame();
+          break;
+        case 'SAVE_PLAYERS':
+          appState.players[1].name = cmd.p1.name;
+          appState.players[1].avatar = cmd.p1.avatar;
+          appState.players[2].name = cmd.p2.name;
+          appState.players[2].avatar = cmd.p2.avatar;
+          try { localStorage.setItem('palavra_players', JSON.stringify(appState.players)); } catch (e) {}
+          broadcastState();
+          renderAllUI();
+          break;
+        case 'EDITAR_PONTOS':
+          if (cmd.jogador && appState.players[cmd.jogador]) {
+            const oldScore = appState.players[cmd.jogador].score || 0;
+            let flashDelta = 0;
+            if (typeof cmd.pontos === 'number') {
+              appState.players[cmd.jogador].score = cmd.pontos;
+              flashDelta = appState.players[cmd.jogador].score - oldScore;
+            } else if (typeof cmd.delta === 'number') {
+              appState.players[cmd.jogador].score = (appState.players[cmd.jogador].score || 0) + cmd.delta;
+              flashDelta = cmd.delta;
+            }
+            flashScoreEdit(cmd.jogador, flashDelta);
+            broadcastState();
+            renderAllUI();
+          }
+          break;
+        case 'UPDATE_BANK':
+          if (Array.isArray(cmd.bank)) {
+            appState.bank = cmd.bank;
+            saveBank();
+            broadcastState();
+            renderAllUI();
+          }
+          break;
+      }
+    }
+
+    // =========================================================================
+    // 9. TECLADO / BOTÕES FÍSICOS
+    // =========================================================================
+    function setupKeyboardAndGpioListeners() {
+      window.addEventListener('keydown', (e) => {
+        // Ignora se estiver digitando em input ou textarea
+        const tag = document.activeElement?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+        // Teclas 1 e 2 = botões dos jogadores (igual ao Game Show)
+        if (e.key === '1') { e.preventDefault(); triggerBuzzer(1); }
+        else if (e.key === '2') { e.preventDefault(); triggerBuzzer(2); }
+        // Letras A–Z no teclado do computador valem como o teclado do celular
+        else if (/^[a-zA-Z]$/.test(e.key) && appState.role !== 'host') {
+          judgeLetter(e.key.toUpperCase());
+        }
+      });
+    }
+
+    function switchPresenterTab(tabName) {
+      ['palavra', 'jogadores', 'banco'].forEach((t) => {
+        const el = document.getElementById('presenter-tab-' + t);
+        if (el) el.classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('[data-tab-btn]').forEach((btn) => {
+        const active = btn.dataset.tabBtn === tabName;
+        btn.className = 'flex-1 font-black py-2.5 rounded-xl text-xs sm:text-sm ' +
+          (active ? 'bg-yellow-500 text-black' : 'bg-purple-800 hover:bg-purple-700 text-white');
+      });
+    }
+
+    // =========================================================================
+    // 10. ÁUDIO (sons sintetizados do sistema — sem MP3)
+    // =========================================================================
+    let audioCtx = null;
+    function unlockAudioContext() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {}
+    }
+
+    function playSound(type) {
+      // No modo apresentador, o som principal sai na caixa da TV (palco)
+      if (appState.role === 'presenter' && type !== 'applause') {
+        return;
+      }
+      unlockAudioContext();
+      const now = audioCtx.currentTime;
+
+      if (type === 'buzzer1') {
+        // Campainha brilhante Jogador 1
+        playTone(880, 'triangle', now, 0.35, 0.4);
+        playTone(1174.66, 'sine', now + 0.08, 0.4, 0.35);
+      } else if (type === 'buzzer2') {
+        // Campainha dupla Jogador 2
+        playTone(523.25, 'sawtooth', now, 0.2, 0.3);
+        playTone(659.25, 'triangle', now + 0.12, 0.35, 0.35);
+      } else if (type === 'correct') {
+        // Fanfarra de Acerto!
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, i) => {
+          playTone(freq, 'triangle', now + i * 0.09, 0.35, 0.35);
+        });
+      } else if (type === 'wrong') {
+        // Buzina clássica "Fom-fom" de erro
+        playTone(155, 'sawtooth', now, 0.25, 0.35);
+        playTone(130, 'sawtooth', now + 0.28, 0.55, 0.4);
+      } else if (type === 'tick') {
+        playTone(950, 'sine', now, 0.05, 0.12);
+      } else if (type === 'tickUrgent') {
+        playTone(1350, 'square', now, 0.08, 0.22);
+      } else if (type === 'skip') {
+        // Whoosh descendente
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(700, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.28);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === 'drumroll') {
+        for (let i = 0; i < 16; i++) {
+          playNoiseBurst(now + i * 0.06, 0.04, 0.18);
+        }
+      } else if (type === 'applause') {
+        for (let i = 0; i < 24; i++) {
+          playNoiseBurst(now + i * 0.055, 0.12, 0.14);
+        }
+      } else if (type === 'victory') {
+        const fanfare = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        fanfare.forEach((f, idx) => {
+          playTone(f, 'triangle', now + idx * 0.14, idx === 5 ? 0.8 : 0.2, 0.4);
+        });
+      }
+    }
+
+    function playTone(freq, waveType, startTime, duration, volume) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = waveType;
+      osc.frequency.setValueAtTime(freq, startTime);
+      gain.gain.setValueAtTime(volume, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + duration);
+    }
+
+    function playNoiseBurst(startTime, duration, volume) {
+      const bufferSize = audioCtx.sampleRate * duration;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1200;
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(volume, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start(startTime);
+    }
+
+
+    // =========================================================================
+    // 11. RENDERIZAÇÃO DA INTERFACE (TV + CELULAR DO APRESENTADOR)
+    // =========================================================================
+    function renderAllUI() {
+      // 1. Placar e nomes
+      document.getElementById('p1-name-display').textContent = appState.players[1].name;
+      document.getElementById('p1-avatar').textContent = appState.players[1].avatar;
+      document.getElementById('p1-score-display').textContent = appState.players[1].score;
+      document.getElementById('score-edit-p1').textContent = appState.players[1].score;
+      document.getElementById('p2-name-display').textContent = appState.players[2].name;
+      document.getElementById('p2-avatar').textContent = appState.players[2].avatar;
+      document.getElementById('p2-score-display').textContent = appState.players[2].score;
+      document.getElementById('score-edit-p2').textContent = appState.players[2].score;
+
+      const card1 = document.getElementById('card-player-1');
+      const card2 = document.getElementById('card-player-2');
+      const banner1 = document.getElementById('p1-buzzed-banner');
+      const banner2 = document.getElementById('p2-buzzed-banner');
+      card1.classList.remove('buzzer-pulse-p1', 'opacity-40');
+      card2.classList.remove('buzzer-pulse-p2', 'opacity-40');
+      banner1.classList.add('hidden');
+      banner2.classList.add('hidden');
+      if (appState.buzzedPlayer === 1) {
+        card1.classList.add('buzzer-pulse-p1');
+        card2.classList.add('opacity-40');
+        banner1.classList.remove('hidden');
+      } else if (appState.buzzedPlayer === 2) {
+        card2.classList.add('buzzer-pulse-p2');
+        card1.classList.add('opacity-40');
+        banner2.classList.remove('hidden');
+      }
+
+      // 2. Flash de quem apertou o botão (some sozinho, ~2s)
+      const flash = document.getElementById('stage-buzz-flash');
+      if (appState.buzzedPlayer !== null && appState.buzzedPlayer !== lastShownBuzz) {
+        lastShownBuzz = appState.buzzedPlayer;
+        const pObj = appState.players[appState.buzzedPlayer];
+        document.getElementById('stage-flash-avatar').textContent = pObj.avatar;
+        document.getElementById('stage-flash-name').textContent = pObj.name;
+        document.getElementById('stage-flash-action').textContent =
+          appState.phase === 'guess' ? 'QUER ADIVINHAR A PALAVRA!' : 'APERTOU O BOTÃO!';
+        const flashCard = document.getElementById('stage-flash-card');
+        const flashColor = appState.buzzedPlayer === 1 ? '#ef4444' : '#3b82f6';
+        flashCard.style.borderColor = flashColor;
+        flashCard.style.boxShadow = `0 0 60px ${flashColor}`;
+        flash.classList.remove('hidden');
+        flashCard.style.animation = 'none';
+        void flashCard.offsetWidth;
+        flashCard.style.animation = '';
+        if (buzzFlashTimeout) clearTimeout(buzzFlashTimeout);
+        buzzFlashTimeout = setTimeout(() => flash.classList.add('hidden'), 2200);
+      } else if (appState.buzzedPlayer === null) {
+        lastShownBuzz = null;
+        if (buzzFlashTimeout) { clearTimeout(buzzFlashTimeout); buzzFlashTimeout = null; }
+        flash.classList.add('hidden');
+      }
+
+      // 3. Flash de letra/palpite/revelação/ajuste (some sozinho, ~2s)
+      const lf = appState.lastFlash;
+      const letterFlash = document.getElementById('stage-letter-flash');
+      if (lf && lf.at !== lastShownFlashAt && Date.now() - lf.at < 3000) {
+        lastShownFlashAt = lf.at;
+        const pObj = lf.player ? appState.players[lf.player] : null;
+        document.getElementById('stage-letter-flash-avatar').textContent = pObj ? pObj.avatar : '🔤';
+        document.getElementById('stage-letter-flash-name').textContent = pObj ? pObj.name : 'PALAVRA';
+        document.getElementById('stage-letter-flash-text').textContent = lf.text;
+        document.getElementById('stage-letter-flash-sub').textContent = lf.sub || '';
+        const lfCard = document.getElementById('stage-letter-flash-card');
+        const lfColor = (lf.kind === 'letter-ok' || lf.kind === 'round-win') ? '#22c55e'
+          : (lf.kind === 'letter-bad' || lf.kind === 'guess-bad') ? '#ef4444' : '#eab308';
+        lfCard.style.borderColor = lfColor;
+        lfCard.style.boxShadow = `0 0 60px ${lfColor}`;
+        letterFlash.classList.remove('hidden');
+        lfCard.style.animation = 'none';
+        void lfCard.offsetWidth;
+        lfCard.style.animation = '';
+        if (letterFlashTimeout) clearTimeout(letterFlashTimeout);
+        letterFlashTimeout = setTimeout(() => letterFlash.classList.add('hidden'), 2200);
+      } else if (!lf) {
+        letterFlash.classList.add('hidden');
+      }
+
+      // 4. Painéis do palco por modo
+      const lobbyPanel = document.getElementById('stage-lobby-panel');
+      const wordPanel = document.getElementById('stage-word-panel');
+      const roundoverPanel = document.getElementById('stage-roundover-panel');
+      lobbyPanel.classList.toggle('hidden', appState.mode !== 'lobby');
+      wordPanel.classList.toggle('hidden', appState.mode !== 'playing');
+      roundoverPanel.classList.toggle('hidden', appState.mode !== 'roundover');
+
+      // Selo de modo + contador do banco
+      const modeBadge = document.getElementById('stage-mode-badge');
+      if (modeBadge) {
+        modeBadge.textContent = appState.mode === 'lobby' ? '🔤 QUAL É A PALAVRA?'
+          : appState.mode === 'playing' ? '🔤 ADIVINHANDO A PALAVRA'
+          : '🏆 FIM DA RODADA';
+      }
+      const counter = document.getElementById('stage-word-counter');
+      if (counter) counter.textContent = `Banco: ${appState.bank.length} palavra(s) • já jogadas: ${appState.playedIndices.length}`;
+
+      // 5. Painel da palavra: dica, quadradinhos, vez, letras tentadas
+      if (appState.mode === 'playing' || appState.mode === 'roundover') {
+        document.getElementById('tv-hint-text').textContent = appState.hint || '—';
+        renderTiles();
+        renderTriedLetters();
+        renderTurnBanner();
+      }
+
+      // 6. Pódio da palavra
+      if (appState.mode === 'roundover') {
+        const title = document.getElementById('roundover-title');
+        const sub = document.getElementById('roundover-subtitle');
+        if (appState.roundWinner) {
+          const w = appState.players[appState.roundWinner];
+          title.textContent = `🏆 ${w.name.toUpperCase()} ACERTOU A PALAVRA!`;
+          sub.textContent = `Bônus de ${10 * letterCount(appState.word)} pontos (${letterCount(appState.word)} letras)!`;
+        } else {
+          title.textContent = '👁️ PALAVRA REVELADA!';
+          sub.textContent = 'Ninguém ganhou essa rodada — o apresentador revelou a palavra.';
+        }
+        document.getElementById('roundover-word').textContent = appState.word;
+        document.getElementById('final-p1-name').textContent = `${appState.players[1].avatar} ${appState.players[1].name}`;
+        document.getElementById('final-p1-score').textContent = `${appState.players[1].score} pts`;
+        document.getElementById('final-p2-name').textContent = `${appState.players[2].avatar} ${appState.players[2].name}`;
+        document.getElementById('final-p2-score').textContent = `${appState.players[2].score} pts`;
+      }
+
+      // 7. Contagem regressiva: tela cheia só na TV (no celular, só o aviso pequeno)
+      const cdOverlay = document.getElementById('stage-countdown-overlay');
+      if (cdOverlay) cdOverlay.classList.toggle('hidden', appState.countdown == null || appState.role === 'presenter');
+      const cdNumber = document.getElementById('stage-countdown-number');
+      if (cdNumber && appState.countdown != null) cdNumber.textContent = String(appState.countdown);
+      const cdChip = document.getElementById('presenter-countdown-chip');
+      if (cdChip) cdChip.classList.toggle('hidden', appState.countdown == null);
+      const cdChipNum = document.getElementById('presenter-countdown-number');
+      if (cdChipNum && appState.countdown != null) cdChipNum.textContent = String(appState.countdown);
+
+      // 8. Cartão inicial do apresentador: só na espera (lobby)
+      const homeCard = document.getElementById('presenter-home-card');
+      if (homeCard) homeCard.classList.toggle('hidden', appState.mode !== 'lobby');
+
+      // 9. Aviso ao vivo do apresentador: quem apertou
+      const liveBox = document.getElementById('presenter-live-buzzer-box');
+      if (liveBox) {
+        const show = appState.buzzedPlayer !== null && appState.mode === 'playing';
+        liveBox.classList.toggle('hidden', !show);
+        if (show) {
+          const pObj = appState.players[appState.buzzedPlayer];
+          document.getElementById('presenter-buzzed-player-name').textContent = `${pObj.avatar} ${pObj.name}`;
+          document.getElementById('presenter-buzzed-player-action').textContent =
+            appState.phase === 'guess'
+              ? 'Ele(a) quer adivinhar a palavra — toque em 🎯 Adivinhar a palavra e digite o que ele(a) disser.'
+              : 'Ele(a) responde a letra — toque na letra que ele(a) disser no teclado abaixo.';
+        }
+      }
+
+      // 10. Painel do apresentador: palavra secreta, vez, teclado, palpite, banco
+      const secretWord = document.getElementById('presenter-secret-word');
+      if (secretWord) secretWord.textContent = appState.word || '—';
+      const secretHint = document.getElementById('presenter-secret-hint');
+      if (secretHint) secretHint.textContent = 'Dica: ' + (appState.hint || '—');
+      const turnLabel = document.getElementById('presenter-turn-label');
+      if (turnLabel) {
+        turnLabel.textContent = appState.mode !== 'playing' ? '—'
+          : appState.phase === 'waitBuzz' ? 'ninguém ainda — apertem os botões!'
+          : appState.phase === 'guess' ? `${appState.players[appState.buzzedPlayer].name} (palpite)`
+          : appState.turnPlayer ? appState.players[appState.turnPlayer].name : '—';
+      }
+      renderKeyboard();
+      renderBankList();
+      const cancelBtn = document.getElementById('cancel-guess-btn');
+      if (cancelBtn) cancelBtn.classList.toggle('hidden', appState.phase !== 'guess');
+      const guessInput = document.getElementById('guess-input');
+      if (guessInput) guessInput.disabled = appState.phase !== 'guess';
+      const bankBadge = document.getElementById('bank-count-badge');
+      if (bankBadge) bankBadge.textContent = `${appState.bank.length} palavra(s)`;
+    }
+
+    function renderTiles() {
+      const container = document.getElementById('word-tiles');
+      container.innerHTML = '';
+      appState.word.split('').forEach((ch, i) => {
+        if (ch === ' ') {
+          const gap = document.createElement('div');
+          gap.className = 'w-3 sm:w-6';
+          container.appendChild(gap);
+          return;
+        }
+        const tile = document.createElement('div');
+        const shown = appState.revealed[i];
+        tile.className = 'w-9 h-11 sm:w-12 sm:h-14 md:w-14 md:h-16 rounded-xl border-2 flex items-center justify-center text-2xl sm:text-3xl md:text-4xl font-black ' +
+          (shown ? 'bg-yellow-400 border-yellow-300 text-black' : 'bg-black/60 border-purple-500/60 text-transparent');
+        tile.textContent = shown ? ch : '•';
+        container.appendChild(tile);
+      });
+    }
+
+    function renderTriedLetters() {
+      const container = document.getElementById('tried-letters');
+      container.innerHTML = '';
+      if (!appState.triedLetters.length) {
+        container.innerHTML = '<span class="text-sm text-purple-300/70 font-bold">Nenhuma letra ainda — apertem os botões!</span>';
+        return;
+      }
+      appState.triedLetters.forEach((t) => {
+        const chip = document.createElement('span');
+        chip.className = 'px-2.5 py-1 rounded-lg text-sm sm:text-base font-black border-2 ' +
+          (t.ok ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200' : 'bg-red-600/20 border-red-500/60 text-red-300 line-through');
+        chip.textContent = t.l;
+        container.appendChild(chip);
+      });
+    }
+
+    function renderTurnBanner() {
+      const el = document.getElementById('turn-banner-text');
+      if (!el) return;
+      if (appState.mode !== 'playing') return;
+      if (appState.phase === 'waitBuzz') {
+        el.textContent = '🔔 Apertem os botões! Quem apertar responde a primeira letra!';
+      } else if (appState.phase === 'guess' && appState.buzzedPlayer) {
+        el.textContent = `🎯 ${appState.players[appState.buzzedPlayer].name} quer adivinhar a palavra!`;
+      } else if (appState.phase === 'letter' && appState.turnPlayer) {
+        el.textContent = `✏️ Vez de ${appState.players[appState.turnPlayer].name} — diga uma letra!`;
+      }
+    }
+
+    function renderKeyboard() {
+      const kb = document.getElementById('letter-keyboard');
+      if (!kb) return;
+      const tried = new Set(appState.triedLetters.map(t => t.l));
+      const enabled = appState.mode === 'playing' && appState.phase === 'letter' && appState.turnPlayer !== null;
+      kb.innerHTML = '';
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((letter) => {
+        const btn = document.createElement('button');
+        const isTried = tried.has(letter);
+        btn.type = 'button';
+        btn.textContent = letter;
+        btn.disabled = !enabled || isTried;
+        btn.className = 'py-2.5 sm:py-3 rounded-xl font-black text-base sm:text-lg transition ' +
+          (isTried
+            ? (appState.triedLetters.find(t => t.l === letter)?.ok
+              ? 'bg-emerald-700 text-emerald-200 line-through opacity-70'
+              : 'bg-red-900 text-red-300 line-through opacity-70')
+            : enabled
+              ? 'bg-purple-700 hover:bg-purple-600 text-white active:scale-95'
+              : 'bg-gray-800 text-gray-500');
+        btn.onclick = () => judgeLetter(letter);
+        kb.appendChild(btn);
+      });
+    }
+
+    function renderBankList() {
+      const list = document.getElementById('bank-list');
+      if (!list) return;
+      list.innerHTML = '';
+      appState.bank.forEach((entry, i) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 bg-black/40 border border-purple-700/40 rounded-xl px-3 py-2';
+        const played = appState.playedIndices.includes(i);
+        row.innerHTML = `<span class="text-xs sm:text-sm font-bold text-white">${escapeHtml(entry.word)}</span>
+          <span class="flex-1 text-[11px] sm:text-xs text-purple-200 truncate">${escapeHtml(entry.hint)}${played ? ' • já jogada' : ''}</span>`;
+        const del = document.createElement('button');
+        del.className = 'bg-red-900 hover:bg-red-800 text-red-200 font-black px-2.5 py-1 rounded-lg text-xs shrink-0';
+        del.textContent = '🗑️';
+        del.title = 'Remover palavra';
+        del.onclick = () => removeWordFromBank(i);
+        row.appendChild(del);
+        list.appendChild(row);
+      });
+      if (!appState.bank.length) {
+        list.innerHTML = '<div class="text-xs text-purple-300 font-bold p-2">Banco vazio — adicione palavras acima!</div>';
+      }
+    }
+  </script>
+</body>
+</html>
