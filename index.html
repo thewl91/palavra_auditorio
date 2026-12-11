@@ -302,7 +302,7 @@
           <div class="flex items-center gap-3">
             <div class="wl-logo-bg w-8 h-8 sm:w-9 sm:h-9 rounded-lg shrink-0 border border-yellow-400/40" title="QUAL É A PALAVRA?"></div>
             <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0" title="Conectando..."></span>
-            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v09/12 13:49</span>
+            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 10:28</span>
             <span id="stage-mode-badge" class="bg-yellow-500 text-black font-black px-3.5 py-1 rounded-xl text-xs sm:text-sm uppercase tracking-wider">🔤 QUAL É A PALAVRA?</span>
             <span id="stage-word-counter" class="text-purple-200 font-bold text-xs sm:text-base">Banco: 22 palavras</span>
           </div>
@@ -548,6 +548,8 @@
     let buzzerListenerPrimed = false;
     let countdownInterval = null;
     let countdownDeadline = null;
+    let buzzInterval = null;
+    let buzzDeadline = null;
     let buzzFlashTimeout = null;
     let letterFlashTimeout = null;
     let lastShownBuzz = null;
@@ -666,6 +668,7 @@
       roundWinner: null, // 1 | 2 | null (null = palavra revelada sem vencedor)
       roundOver: false,
       countdown: null, // contagem regressiva de 5s (null = desligada)
+      buzzTimeLeft: null, // tempo para apertar e decidir quem começa (null = sem timer)
     };
 
     // =========================================================================
@@ -774,6 +777,12 @@
       if (!Array.isArray(appState.playedIndices)) appState.playedIndices = [];
       if (!Array.isArray(appState.revealed)) appState.revealed = [];
       if (!Array.isArray(appState.triedLetters)) appState.triedLetters = [];
+      // Se a TV recarregar no meio da janela de aperto, retoma o timer
+      // com os segundos que faltavam (só o palco roda o relógio).
+      if (role === 'host' && appState.mode === 'playing' && appState.phase === 'waitBuzz'
+          && appState.buzzTimeLeft != null && appState.buzzTimeLeft > 0 && !buzzInterval) {
+        startBuzzTimer(appState.buzzTimeLeft);
+      }
       renderAllUI();
     }
 
@@ -968,6 +977,45 @@
     }
 
     // =========================================================================
+    // 4b. TIMER PARA APERTAR: no fim da contagem, os jogadores têm 10s para
+    // apertar e decidir quem começa a rodada. Deadline: se a aba dormir,
+    // o tempo esgota na hora em vez de travar. Se ninguém apertar, a
+    // janela continua aberta até alguém apertar (sem timer).
+    // =========================================================================
+    const BUZZ_SECONDS = 10;
+
+    function startBuzzTimer(seconds) {
+      stopBuzzTimer();
+      const total = (typeof seconds === 'number' && seconds > 0) ? Math.ceil(seconds) : BUZZ_SECONDS;
+      buzzDeadline = Date.now() + total * 1000;
+      appState.buzzTimeLeft = total;
+      broadcastState();
+      renderAllUI();
+      buzzInterval = setInterval(() => {
+        const remaining = Math.ceil((buzzDeadline - Date.now()) / 1000);
+        if (remaining <= 0) {
+          stopBuzzTimer();
+          appState.buzzTimeLeft = 0; // esgotado: a janela continua aberta
+          broadcastState();
+          renderAllUI();
+          return;
+        }
+        if (remaining !== appState.buzzTimeLeft) {
+          appState.buzzTimeLeft = remaining;
+          playSound(remaining <= 5 ? 'tickUrgent' : 'tick');
+          broadcastState();
+          renderAllUI();
+        }
+      }, 250);
+    }
+
+    function stopBuzzTimer() {
+      if (buzzInterval) { clearInterval(buzzInterval); buzzInterval = null; }
+      buzzDeadline = null;
+      appState.buzzTimeLeft = null;
+    }
+
+    // =========================================================================
     // 5. FLUXO DO JOGO
     // =========================================================================
     function startGame() {
@@ -1006,6 +1054,7 @@
       appState.roundWinner = null;
       appState.roundOver = false;
       appState.mode = 'playing';
+      startBuzzTimer(); // no fim da contagem, 10s para apertar e decidir quem começa
       broadcastState();
       renderAllUI();
     }
@@ -1023,6 +1072,7 @@
         // Primeiro aperto da rodada: quem apertou responde a PRIMEIRA letra.
         appState.turnPlayer = playerNum;
         appState.phase = 'letter';
+        stopBuzzTimer(); // alguém apertou: o timer cumpriu o papel
       } else if (appState.phase === 'letter') {
         // Depois da primeira letra, o botão serve para tentar adivinhar
         // a palavra inteira, a qualquer momento.
@@ -1078,6 +1128,7 @@
     }
 
     function winRound(player, how) {
+      stopBuzzTimer();
       const bonus = 10 * letterCount(appState.word);
       appState.players[player].score += bonus;
       appState.revealed = appState.word.split('').map(() => true);
@@ -1143,6 +1194,7 @@
     function revealWord() {
       if (appState.role === 'presenter') { sendActionToHost({ type: 'REVEAL_WORD' }); return; }
       if (appState.mode !== 'playing') return;
+      stopBuzzTimer();
       appState.revealed = appState.word.split('').map(() => true);
       appState.roundWinner = null;
       appState.roundOver = true;
@@ -1163,6 +1215,7 @@
     function goToLobby() {
       if (appState.role === 'presenter') { sendActionToHost({ type: 'GO_TO_LOBBY' }); return; }
       stopCountdown();
+      stopBuzzTimer();
       appState.mode = 'lobby';
       appState.phase = 'waitBuzz';
       appState.buzzedPlayer = null;
@@ -1175,6 +1228,7 @@
     function resetFullGame() {
       if (appState.role === 'presenter') { sendActionToHost({ type: 'RESET_GAME' }); return; }
       stopCountdown();
+      stopBuzzTimer();
       appState.players[1].score = 0;
       appState.players[2].score = 0;
       appState.mode = 'lobby';
@@ -1681,7 +1735,7 @@
       const turnLabel = document.getElementById('presenter-turn-label');
       if (turnLabel) {
         turnLabel.textContent = appState.mode !== 'playing' ? '—'
-          : appState.phase === 'waitBuzz' ? 'ninguém ainda — apertem os botões!'
+          : appState.phase === 'waitBuzz' ? waitBuzzLabel()
           : appState.phase === 'guess' ? `${appState.players[appState.buzzedPlayer].name} (palpite)`
           : appState.turnPlayer ? appState.players[appState.turnPlayer].name : '—';
       }
@@ -1730,12 +1784,25 @@
       });
     }
 
+    // Texto da vez no celular do apresentador durante a janela de aperto.
+    function waitBuzzLabel() {
+      if (appState.buzzTimeLeft != null && appState.buzzTimeLeft > 0) return `ninguém ainda — apertem os botões! (${appState.buzzTimeLeft}s)`;
+      if (appState.buzzTimeLeft === 0) return 'tempo esgotado — apertem os botões!';
+      return 'ninguém ainda — apertem os botões!';
+    }
+
     function renderTurnBanner() {
       const el = document.getElementById('turn-banner-text');
       if (!el) return;
       if (appState.mode !== 'playing') return;
       if (appState.phase === 'waitBuzz') {
-        el.textContent = '🔔 Apertem os botões! Quem apertar responde a primeira letra!';
+        if (appState.buzzTimeLeft != null && appState.buzzTimeLeft > 0) {
+          el.textContent = `🔔 Apertem os botões! Quem apertar começa — ${appState.buzzTimeLeft}s!`;
+        } else if (appState.buzzTimeLeft === 0) {
+          el.textContent = '⏰ Tempo esgotado! Apertem os botões para começar!';
+        } else {
+          el.textContent = '🔔 Apertem os botões! Quem apertar responde a primeira letra!';
+        }
       } else if (appState.phase === 'guess' && appState.buzzedPlayer) {
         el.textContent = `🎯 ${appState.players[appState.buzzedPlayer].name} quer adivinhar a palavra!`;
       } else if (appState.phase === 'letter' && appState.turnPlayer) {
