@@ -302,7 +302,7 @@
           <div class="flex items-center gap-3">
             <div class="wl-logo-bg w-8 h-8 sm:w-9 sm:h-9 rounded-lg shrink-0 border border-yellow-400/40" title="QUAL É A PALAVRA?"></div>
             <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0" title="Conectando..."></span>
-            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 10:28</span>
+            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 10:37</span>
             <span id="stage-mode-badge" class="bg-yellow-500 text-black font-black px-3.5 py-1 rounded-xl text-xs sm:text-sm uppercase tracking-wider">🔤 QUAL É A PALAVRA?</span>
             <span id="stage-word-counter" class="text-purple-200 font-bold text-xs sm:text-base">Banco: 22 palavras</span>
           </div>
@@ -977,12 +977,12 @@
     }
 
     // =========================================================================
-    // 4b. TIMER PARA APERTAR: no fim da contagem, os jogadores têm 10s para
+    // 4b. TIMER PARA APERTAR: no fim da contagem, os jogadores têm 5s para
     // apertar e decidir quem começa a rodada. Deadline: se a aba dormir,
     // o tempo esgota na hora em vez de travar. Se ninguém apertar, a
     // janela continua aberta até alguém apertar (sem timer).
     // =========================================================================
-    const BUZZ_SECONDS = 10;
+    const BUZZ_SECONDS = 5;
 
     function startBuzzTimer(seconds) {
       stopBuzzTimer();
@@ -1054,7 +1054,7 @@
       appState.roundWinner = null;
       appState.roundOver = false;
       appState.mode = 'playing';
-      startBuzzTimer(); // no fim da contagem, 10s para apertar e decidir quem começa
+      startBuzzTimer(); // no fim da contagem, 5s para apertar e decidir quem começa
       broadcastState();
       renderAllUI();
     }

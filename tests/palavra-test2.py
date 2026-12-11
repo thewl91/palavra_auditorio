@@ -1,7 +1,7 @@
 import asyncio, json, re
 from playwright.async_api import async_playwright
 exec(open('/home/hatch/workspace/gs-test-fake.py').read())
-# Timer de 10s para apertar no fim da contagem e decidir quem comeca.
+# Timer de 5s para apertar no fim da contagem e decidir quem comeca.
 SEED = """
 window.__fakeStore['palavra/estado'] = {
   mode: 'lobby', role: 'host', roomId: 'PALAVRA',
@@ -54,7 +54,7 @@ async def main():
             await tv.evaluate(f"__fakeSet('gameshow/buzzer', {json.dumps({'jogador': player, 'apertadoEm': at, 'seq': 'b' + str(at)})})")
             await tv.wait_for_timeout(400)
 
-        # 1) COMECAR -> contagem -> palavra + timer de 10s na TV e no celular
+        # 1) COMECAR -> contagem -> palavra + timer de 5s na TV e no celular
         await cel.evaluate("() => { const b = [...document.querySelectorAll('#presenter-home-card button')].find(x => x.textContent.includes('COMEÇAR')); b.click(); }")
         await cel.wait_for_timeout(300)
         await send_cel_cmd_to_tv()
@@ -62,7 +62,7 @@ async def main():
         await tv.wait_for_timeout(700)
         st = await tv.evaluate("() => ({phase: appState.phase, buzz: appState.buzzTimeLeft, banner: document.getElementById('turn-banner-text').textContent})")
         print('1 timer apos a contagem:', st)
-        assert st['phase'] == 'waitBuzz' and st['buzz'] is not None and 9 <= st['buzz'] <= 10, 'FALHOU: timer nao comecou em 10s'
+        assert st['phase'] == 'waitBuzz' and st['buzz'] is not None and 4 <= st['buzz'] <= 5, 'FALHOU: timer nao comecou em 5s'
         assert re.search(r'— \d+s!', st['banner']), 'FALHOU: banner da TV nao mostra os segundos'
         await sync_tv_to_cel()
         lbl = await cel.evaluate("() => document.getElementById('presenter-turn-label').textContent")
@@ -74,7 +74,7 @@ async def main():
         await tv.wait_for_timeout(2200)
         st = await tv.evaluate("() => ({buzz: appState.buzzTimeLeft, banner: document.getElementById('turn-banner-text').textContent})")
         print('2 timer andando:', st)
-        assert st['buzz'] is not None and st['buzz'] < t1 and st['buzz'] >= 7, 'FALHOU: timer nao contou para baixo'
+        assert st['buzz'] is not None and st['buzz'] < t1 and 1 <= st['buzz'] <= 3, 'FALHOU: timer nao contou para baixo'
 
         # 3) J1 aperta -> vez dele dizer a letra, timer para
         await buzz_tv(1)
@@ -97,16 +97,16 @@ async def main():
         st = await tv.evaluate("() => ({phase: appState.phase, buzzed: appState.buzzedPlayer})")
         assert st == {'phase': 'letter', 'buzzed': None}, 'FALHOU: cancelar palpite nao voltou para a letra'
 
-        # 5) Proxima palavra -> timer recomeca em 10s
+        # 5) Proxima palavra -> timer recomeca em 5s
         await cel.evaluate("() => nextWord()")
         await cel.wait_for_timeout(300)
         await send_cel_cmd_to_tv()
         st = await tv.evaluate("() => ({phase: appState.phase, buzz: appState.buzzTimeLeft})")
         print('5 proxima palavra, timer de novo:', st)
-        assert st['phase'] == 'waitBuzz' and st['buzz'] is not None and 9 <= st['buzz'] <= 10, 'FALHOU: timer nao recomecou na proxima palavra'
+        assert st['phase'] == 'waitBuzz' and st['buzz'] is not None and 4 <= st['buzz'] <= 5, 'FALHOU: timer nao recomecou na proxima palavra'
 
-        # 6) Deixa esgotar (11s) -> 0, banner de esgotado, mas o botao ainda vale
-        await tv.wait_for_timeout(11500)
+        # 6) Deixa esgotar (6s) -> 0, banner de esgotado, mas o botao ainda vale
+        await tv.wait_for_timeout(6500)
         st = await tv.evaluate("() => ({phase: appState.phase, buzz: appState.buzzTimeLeft, banner: document.getElementById('turn-banner-text').textContent})")
         print('6 timer esgotado:', st)
         assert st['phase'] == 'waitBuzz' and st['buzz'] == 0, 'FALHOU: timer nao chegou a 0'
