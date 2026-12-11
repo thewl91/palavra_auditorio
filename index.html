@@ -55,6 +55,17 @@
       from { transform: scale(1); box-shadow: 0 0 25px #3b82f6; }
       to { transform: scale(1.04); box-shadow: 0 0 55px #60a5fa; }
     }
+    /* Vez de jogar: o cartão de quem tem a vez ganha brilho dourado
+       pulsante e o selo "SUA VEZ!" — dá para saber de quem é a vez só
+       de olhar para o placar, sem precisar ler o banner */
+    @keyframes turnPulse {
+      from { box-shadow: 0 0 12px rgba(250, 204, 21, 0.35); }
+      to { box-shadow: 0 0 34px rgba(250, 204, 21, 0.75); }
+    }
+    #card-player-1.turn-active, #card-player-2.turn-active {
+      border-color: #facc15 !important;
+      animation: turnPulse 0.9s ease-in-out infinite alternate;
+    }
     /* Faixa de quem apertou no topo do palco (não cobre a pergunta) */
     .buzz-overlay-pop {
       animation: buzzPop 0.9s ease-in-out infinite alternate;
@@ -84,12 +95,16 @@
     ::-webkit-scrollbar-thumb { background: #6b21a8; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: #eab308; }
     /* ===== TV (PALCO): tudo cabe numa só tela, sem precisar rolar =====
-       Ativo só no modo palco/TV (body.tv-fit). O placar, a pergunta, as
-       opções e os botões encolhem o suficiente para caber em TVs 720p/768p;
-       em telas altas o flex espalha o conteúdo. No celular do apresentador
-       e no modo tela única nada muda (continua rolando normal). */
-    body.tv-fit { height: 100dvh; overflow: hidden; }
-    body.tv-fit #main-app { height: 100dvh; min-height: 0; }
+       Ativo só no modo palco/TV (body.tv-fit). O placar, a logo, o título,
+       a dica, os quadradinhos, o banner da vez e os botões encolhem o
+       suficiente para caber em TVs 720p/768p/600p; em telas altas o flex
+       espalha o conteúdo. O travamento em 100dvh sem rolagem só vale em
+       telas largas (TV/computador): no celular aberto como palco a página
+       rola normal, senão o conteúdo fica fora de alcance. */
+    @media (min-width: 1024px) {
+      body.tv-fit { height: 100dvh; overflow: hidden; }
+      body.tv-fit #main-app { height: 100dvh; min-height: 0; }
+    }
     body.tv-fit #main-app > section { padding-top: 0.375rem !important; }
     body.tv-fit #main-app > section .grid { gap: 0.5rem !important; }
     body.tv-fit #card-player-1, body.tv-fit #card-player-2 { padding: 0.5rem 0.75rem !important; }
@@ -99,72 +114,61 @@
     body.tv-fit main { flex: 1 1 auto !important; min-height: 0 !important; padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; gap: 0.5rem !important; }
     body.tv-fit #stage-tv-view { min-height: 0 !important; padding: 0.75rem 1rem !important; }
     body.tv-fit #stage-tv-view > div:first-child { padding-bottom: 0.5rem !important; }
-    body.tv-fit #stage-timer-box { padding: 0.25rem 0.75rem !important; }
-    body.tv-fit #stage-timer-value { font-size: 1.75rem !important; }
     body.tv-fit #stage-content-area { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
-    body.tv-fit #stage-quiz-panel > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem !important; }
-    body.tv-fit #stage-quiz-panel > div:first-child { padding: 0.75rem 1rem !important; }
-    body.tv-fit #tv-question-text { font-size: clamp(1.25rem, 2vh + 1.2vw, 1.9rem) !important; line-height: 1.25 !important; }
-    body.tv-fit #tv-options-grid { gap: 0.5rem !important; }
-    body.tv-fit #tv-options-grid > div { padding: 0.5rem 0.75rem !important; gap: 0.5rem !important; }
-    body.tv-fit #tv-options-grid > div > span:first-child { width: 2rem !important; height: 2rem !important; font-size: 1rem !important; }
-    body.tv-fit #tv-options-grid > div > span:nth-child(2) { font-size: clamp(1rem, 1.6vh + 0.8vw, 1.35rem) !important; }
-    body.tv-fit #stage-timeup-banner { padding: 0.5rem 1rem !important; }
-    body.tv-fit #stage-timeup-banner > div { font-size: clamp(1.25rem, 2.4vh + 1vw, 2rem) !important; }
-    body.tv-fit #stage-buzz-overlay { margin-top: 0.5rem !important; }
-    body.tv-fit #stage-buzz-card { padding: 0.375rem 0.75rem !important; }
-    body.tv-fit #stage-buzz-avatar { font-size: 2rem !important; }
-    body.tv-fit #stage-buzz-name { font-size: 1.25rem !important; }
-    body.tv-fit #stage-buzz-action { font-size: 1rem !important; }
     body.tv-fit #stage-tv-view > div:last-child { padding-top: 0.5rem !important; gap: 0.5rem !important; }
     body.tv-fit #stage-tv-view > div:last-child button { padding: 0.5rem 1rem !important; }
-    body.tv-fit #stage-music-panel > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem !important; }
-    body.tv-fit #tv-music-status-title { font-size: clamp(1.5rem, 3.5vh + 1vw, 2.5rem) !important; line-height: 1.15 !important; }
-    body.tv-fit #music-visualizer { height: 4rem !important; padding-top: 0 !important; padding-bottom: 0 !important; }
-    body.tv-fit #tv-music-reveal-box { padding: 0.75rem 1rem !important; }
-    body.tv-fit #tv-music-reveal-title { font-size: clamp(1.25rem, 3vh + 1vw, 2rem) !important; line-height: 1.2 !important; }
-    body.tv-fit #tv-distortion-badge { padding: 0.5rem 1rem !important; font-size: 1rem !important; }
-    body.tv-fit #stage-victory-panel > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem !important; }
-    body.tv-fit #stage-victory-panel { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
-    /* Pódio em telas de TV: troféu, título e cartões encolhem para o
-       resultado final caber na tela com o placar e os botões */
-    body.tv-fit #stage-victory-panel > div:first-child { font-size: clamp(2rem, 7vh, 3.5rem) !important; line-height: 1 !important; }
-    body.tv-fit #stage-victory-panel > div:nth-child(2) { font-size: 0.8rem !important; }
-    body.tv-fit #victory-winner-title { font-size: clamp(1.5rem, 4.5vh + 1.2vw, 2.75rem) !important; line-height: 1.1 !important; }
-    body.tv-fit #victory-subtitle { font-size: clamp(0.9rem, 2vh + 0.5vw, 1.25rem) !important; }
-    body.tv-fit #stage-victory-panel .grid > div { padding: 0.5rem 0.75rem !important; }
-    body.tv-fit #final-p1-score, body.tv-fit #final-p2-score { font-size: clamp(1.25rem, 3vh + 0.5vw, 1.75rem) !important; }
-    body.tv-fit #lobby-qr-box { padding: 0.75rem !important; }
-    /* Telas bem baixas (ex.: 600px): aperta mais um pouco para a faixa
-       de quem apertou e o banner APERTEM caberem junto com os botões */
+    /* Barra do palco: contador e selos encolhem para caberem numa linha
+       em telas mais estreitas (ex.: 800px) sem quebrar para 2 linhas */
+    body.tv-fit #stage-mode-badge { font-size: 0.75rem !important; padding: 0.25rem 0.5rem !important; }
+    body.tv-fit #stage-word-counter { font-size: 0.75rem !important; }
+    body.tv-fit #role-badge { font-size: 0.65rem !important; padding: 0.25rem 0.5rem !important; }
+    /* Espera: logo e título encolhem para o botão COMEÇAR e a caixa do
+       apresentador caberem na tela junto com o placar e o rodapé */
+    body.tv-fit #stage-lobby-panel { gap: 0.5rem !important; }
+    body.tv-fit #stage-lobby-panel > div:first-child { width: 4.5rem !important; height: 4.5rem !important; }
+    body.tv-fit #stage-lobby-panel > div:nth-child(2) { font-size: clamp(1.5rem, 4.5vh, 2.25rem) !important; }
+    body.tv-fit #stage-lobby-panel button { padding-top: 0.625rem !important; padding-bottom: 0.625rem !important; }
+    body.tv-fit #lobby-presenter-box { padding: 0.5rem 0.75rem !important; }
+    /* Palavra em jogo: dica, banner da vez e letras tentadas encolhem */
+    body.tv-fit #stage-word-panel { gap: 0.5rem !important; }
+    body.tv-fit #stage-word-panel > div:first-child { padding: 0.5rem 1rem !important; }
+    body.tv-fit #tv-hint-text { font-size: clamp(1.25rem, 3.5vh, 2rem) !important; }
+    body.tv-fit #turn-banner { padding: 0.5rem 1rem !important; }
+    body.tv-fit #turn-banner-text { font-size: clamp(1rem, 2.8vh, 1.5rem) !important; }
+    body.tv-fit #tried-letters { min-height: 1.5rem !important; }
+    /* Pódio: troféu, título e palavra encolhem para o resultado caber
+       na tela com o placar e os botões */
+    body.tv-fit #stage-roundover-panel { gap: 0.5rem !important; }
+    body.tv-fit #stage-roundover-panel > div:first-child { font-size: clamp(2rem, 7vh, 3.5rem) !important; }
+    body.tv-fit #roundover-title { font-size: clamp(1.5rem, 4.5vh, 2.5rem) !important; }
+    body.tv-fit #roundover-word { font-size: clamp(1.5rem, 4.5vh, 2.5rem) !important; }
+    body.tv-fit #stage-roundover-panel > div:nth-child(3) { padding: 0.5rem 1rem !important; }
+    body.tv-fit #stage-roundover-panel .grid > div { padding: 0.5rem 0.75rem !important; }
+    /* Telas bem baixas (ex.: 600px): aperta mais um pouco para tudo
+       caber junto — espera, palavra e pódio */
     @media (max-height: 650px) {
-      body.tv-fit #tv-question-text { font-size: clamp(1.1rem, 2vh + 1vw, 1.5rem) !important; }
-      body.tv-fit #tv-options-grid > div { padding: 0.375rem 0.5rem !important; }
-      body.tv-fit #tv-options-grid > div > span:nth-child(2) { font-size: 1rem !important; }
-      body.tv-fit #stage-timer-value { font-size: 1.5rem !important; }
-      body.tv-fit #p1-score-display, body.tv-fit #p2-score-display { font-size: 1.5rem !important; }
-      body.tv-fit #stage-tv-view > div:last-child button { padding: 0.375rem 0.75rem !important; }
-      body.tv-fit #stage-buzz-card { padding: 0.25rem 0.75rem !important; }
-      body.tv-fit #stage-buzz-avatar { font-size: 1.75rem !important; }
-      body.tv-fit #stage-buzz-name { font-size: 1.125rem !important; }
-      body.tv-fit #stage-buzz-action { font-size: 0.95rem !important; }
-      body.tv-fit #stage-timeup-banner { padding: 0.375rem 0.75rem !important; }
-      /* Música em telas baixas: o título, o equalizador e a revelação
-         encolhem para o nome da música caber na tela com os botões */
-      body.tv-fit #tv-music-status-title { font-size: clamp(1.25rem, 3vh + 0.8vw, 1.75rem) !important; }
-      body.tv-fit #music-visualizer { height: 3rem !important; }
-      body.tv-fit #stage-music-panel > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem !important; }
-      body.tv-fit #tv-music-reveal-box { padding: 0.5rem 0.75rem !important; }
-      body.tv-fit #tv-music-reveal-title { font-size: 1.25rem !important; }
-      /* Últimos 10px em telas baixas com a faixa de quem apertou visível:
-         aperta os respiros do palco para os botões do rodapé caberem */
-      body.tv-fit #stage-content-area { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
       body.tv-fit #stage-tv-view { padding: 0.5rem 0.75rem !important; }
-      body.tv-fit #stage-tv-view > div:last-child button { padding: 0.25rem 0.5rem !important; }
-      /* Pódio em telas bem baixas: encolhe mais para os cartões caberem */
-      body.tv-fit #stage-victory-panel > div:first-child { font-size: 2rem !important; }
-      body.tv-fit #victory-winner-title { font-size: clamp(1.4rem, 4vh + 1vw, 2rem) !important; }
-      body.tv-fit #stage-victory-panel .grid > div { padding: 0.375rem 0.5rem !important; }
+      body.tv-fit #stage-content-area { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
+      body.tv-fit #stage-tv-view > div:last-child button { padding: 0.375rem 0.75rem !important; }
+      body.tv-fit #card-player-1, body.tv-fit #card-player-2 { padding: 0.375rem 0.5rem !important; }
+      body.tv-fit #p1-avatar, body.tv-fit #p2-avatar { font-size: 1.25rem !important; padding: 0.125rem !important; }
+      body.tv-fit #p1-name-display, body.tv-fit #p2-name-display { font-size: 1rem !important; }
+      body.tv-fit #p1-score-display, body.tv-fit #p2-score-display { font-size: 1.5rem !important; }
+      body.tv-fit #stage-lobby-panel { gap: 0.25rem !important; }
+      body.tv-fit #stage-lobby-panel > div:first-child { width: 3rem !important; height: 3rem !important; }
+      body.tv-fit #stage-lobby-panel > div:nth-child(2) { font-size: clamp(1.25rem, 4vh, 1.75rem) !important; }
+      body.tv-fit #stage-lobby-panel > :nth-child(3) { font-size: 0.8rem !important; }
+      body.tv-fit #stage-lobby-panel > :nth-child(4) { font-size: 0.75rem !important; line-height: 1.3 !important; }
+      body.tv-fit #stage-lobby-panel button { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+      body.tv-fit #lobby-presenter-box { padding: 0.25rem 0.5rem !important; }
+      body.tv-fit #presenter-link-text { font-size: 0.7rem !important; }
+      body.tv-fit #lobby-presenter-box button { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; margin-top: 0.25rem !important; }
+      body.tv-fit #stage-word-panel { gap: 0.375rem !important; }
+      body.tv-fit #tv-hint-text { font-size: clamp(1.1rem, 3vh, 1.5rem) !important; }
+      body.tv-fit #turn-banner-text { font-size: 1rem !important; }
+      body.tv-fit #stage-roundover-panel > div:first-child { font-size: 2rem !important; }
+      body.tv-fit #roundover-title, body.tv-fit #roundover-word { font-size: clamp(1.25rem, 4vh, 1.75rem) !important; }
+      body.tv-fit #stage-roundover-panel .grid > div { padding: 0.375rem 0.5rem !important; }
     }
     /* Atalhos do total por rodada: o total da rodada atual fica amarelo */
     .preset-btn[data-active="true"] { background-color: #eab308 !important; color: #000 !important; border-color: #facc15 !important; }
@@ -276,6 +280,7 @@
             <div id="p1-name-display" class="text-lg sm:text-2xl font-black text-white uppercase truncate">Jogador 1</div>
             <div class="text-[10px] sm:text-xs font-bold text-red-300 uppercase">🔴 Botão 1 — toque para apertar</div>
             <div class="text-2xl sm:text-4xl font-black text-yellow-300 tabular-nums"><span id="p1-score-display">0</span> <span class="text-sm sm:text-lg text-yellow-200/70">pts</span></div>
+            <div id="p1-turn-badge" class="hidden mt-1 inline-block bg-yellow-400 text-black text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-lg uppercase">✏️ Sua vez!</div>
           </div>
           <div id="p1-buzzed-banner" class="hidden ml-auto bg-red-500 text-white text-[10px] sm:text-xs font-black px-2 py-1 rounded-lg uppercase">🚨 Apertou!</div>
         </div>
@@ -285,6 +290,7 @@
             <div id="p2-name-display" class="text-lg sm:text-2xl font-black text-white uppercase truncate">Jogador 2</div>
             <div class="text-[10px] sm:text-xs font-bold text-blue-300 uppercase">🔵 Botão 2 — toque para apertar</div>
             <div class="text-2xl sm:text-4xl font-black text-yellow-300 tabular-nums"><span id="p2-score-display">0</span> <span class="text-sm sm:text-lg text-yellow-200/70">pts</span></div>
+            <div id="p2-turn-badge" class="hidden mt-1 inline-block bg-yellow-400 text-black text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-lg uppercase">✏️ Sua vez!</div>
           </div>
           <div id="p2-buzzed-banner" class="hidden ml-auto bg-blue-500 text-white text-[10px] sm:text-xs font-black px-2 py-1 rounded-lg uppercase">🚨 Apertou!</div>
         </div>
@@ -302,7 +308,7 @@
           <div class="flex items-center gap-3">
             <div class="wl-logo-bg w-8 h-8 sm:w-9 sm:h-9 rounded-lg shrink-0 border border-yellow-400/40" title="QUAL É A PALAVRA?"></div>
             <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0" title="Conectando..."></span>
-            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 10:37</span>
+            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 20:54</span>
             <span id="stage-mode-badge" class="bg-yellow-500 text-black font-black px-3.5 py-1 rounded-xl text-xs sm:text-sm uppercase tracking-wider">🔤 QUAL É A PALAVRA?</span>
             <span id="stage-word-counter" class="text-purple-200 font-bold text-xs sm:text-base">Banco: 22 palavras</span>
           </div>
@@ -804,6 +810,11 @@
       if (urlParams.get('papel') === 'apresentador' || urlParams.get('host')) {
         startAsPresenter('PALAVRA');
       }
+    });
+
+    // Girou a tela ou mudou o tamanho: refaz o tamanho dos quadradinhos
+    window.addEventListener('resize', () => {
+      if (appState.word && !document.getElementById('stage-word-panel').classList.contains('hidden')) fitWordTiles();
     });
 
     function loadSavedData() {
@@ -1603,6 +1614,19 @@
         banner2.classList.remove('hidden');
       }
 
+      // 1b. De quem é a vez: selo "SUA VEZ!" + brilho dourado no cartão
+      // de quem tem a vez (na letra, quem vai dizer a letra; no palpite,
+      // quem apertou para adivinhar). Fora da rodada, ninguém tem a vez.
+      const turnPlayer = appState.mode === 'playing'
+        ? (appState.phase === 'guess' ? appState.buzzedPlayer : appState.turnPlayer)
+        : null;
+      const badge1 = document.getElementById('p1-turn-badge');
+      const badge2 = document.getElementById('p2-turn-badge');
+      badge1.classList.toggle('hidden', turnPlayer !== 1);
+      badge2.classList.toggle('hidden', turnPlayer !== 2);
+      card1.classList.toggle('turn-active', turnPlayer === 1);
+      card2.classList.toggle('turn-active', turnPlayer === 2);
+
       // 2. Flash de quem apertou o botão (some sozinho, ~2s)
       const flash = document.getElementById('stage-buzz-flash');
       if (appState.buzzedPlayer !== null && appState.buzzedPlayer !== lastShownBuzz) {
@@ -1765,6 +1789,32 @@
           (shown ? 'bg-yellow-400 border-yellow-300 text-black' : 'bg-black/60 border-purple-500/60 text-transparent');
         tile.textContent = shown ? ch : '•';
         container.appendChild(tile);
+      });
+      fitWordTiles();
+    }
+
+    // Quadradinhos fluidos: a palavra inteira cabe numa linha sempre que
+    // der; se não der (palavra longa no celular), divide em 2 linhas com
+    // quadradinhos grandes em vez de espremer tudo.
+    function fitWordTiles() {
+      const container = document.getElementById('word-tiles');
+      if (!container || !container.children.length) return;
+      const tiles = [...container.children].filter((el) => !el.classList.contains('w-3'));
+      const n = tiles.length;
+      if (!n) return;
+      const gapPx = parseFloat(getComputedStyle(container).gap) || 6;
+      const avail = container.clientWidth || window.innerWidth - 48;
+      let perRow = n;
+      let size = Math.floor((avail - (perRow - 1) * gapPx) / perRow);
+      if (size < 30 && n > 6) {
+        perRow = Math.ceil(n / 2);
+        size = Math.floor((avail - (perRow - 1) * gapPx) / perRow);
+      }
+      size = Math.max(24, Math.min(56, size));
+      tiles.forEach((tile) => {
+        tile.style.width = size + 'px';
+        tile.style.height = Math.round(size * 1.22) + 'px';
+        tile.style.fontSize = Math.round(size * 0.6) + 'px';
       });
     }
 
