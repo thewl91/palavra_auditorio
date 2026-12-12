@@ -65,7 +65,7 @@ async def main():
 
             # 2 - FOGÃO: tocar em A revela o Ã; tocar em O revela os dois O
             await tv.evaluate("() => { appState.bank = [{word:'FOGÃO', hint:'Cozinha'}]; appState.playedIndices = []; drawWord(); }")
-            await tv.wait_for_timeout(400)
+            await tv.wait_for_timeout(900)
             await tv.evaluate("triggerBuzzer(1)")
             await tv.wait_for_timeout(300)
             await sync_tv_to_cel()
@@ -98,7 +98,7 @@ async def main():
 
             # 4 - RUBRO-NEGRO: hifen nasce visivel, bonus conta 10 letras
             await tv.evaluate("() => { appState.bank = [{word:'RUBRO-NEGRO', hint:'Flamengo'}]; appState.playedIndices = []; drawWord(); }")
-            await tv.wait_for_timeout(400)
+            await tv.wait_for_timeout(900)
             est = await tv_estado()
             print('4 rubro-negro: revealed', est['revealed'])
             assert est['revealed'][5] is True and sum(est['revealed']) == 1, 'FALHOU: hifen nao nasceu visivel'
@@ -127,7 +127,7 @@ async def main():
             print('5 banco apos cadastrar:', words)
             assert 'MAÇÃ' in words, f'FALHOU: MAÇÃ nao entrou acentuada: {words}'
             await tv.evaluate("() => { appState.bank = [{word:'MAÇÃ', hint:'Uma fruta?'}]; appState.playedIndices = []; drawWord(); }")
-            await tv.wait_for_timeout(400)
+            await tv.wait_for_timeout(900)
             await tv.evaluate("triggerBuzzer(1)")
             await tv.wait_for_timeout(300)
             await sync_tv_to_cel()

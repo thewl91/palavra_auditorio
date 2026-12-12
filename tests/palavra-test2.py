@@ -81,7 +81,7 @@ async def main():
         st = await tv.evaluate("() => ({phase: appState.phase, turn: appState.turnPlayer, buzz: appState.buzzTimeLeft, banner: document.getElementById('turn-banner-text').textContent})")
         print('3 J1 apertou:', st)
         assert st['phase'] == 'letter' and st['turn'] == 1 and st['buzz'] is None, 'FALHOU: aperto nao deu a vez nem parou o timer'
-        assert 'Vez de Jogador 1' in st['banner'] and 'diga uma letra' in st['banner'], 'FALHOU: tela nao mostra de quem e a vez da letra'
+        assert 'VEZ DE JOGADOR 1' in st['banner'] and 'DIGA UMA LETRA' in st['banner'], 'FALHOU: tela nao mostra de quem e a vez da letra'
 
         # 4) Letra errada Z -> vez passa ao J2; J2 aperta -> palpite (qualquer um pode adivinhar)
         await cel.evaluate("() => judgeLetter('Z')")

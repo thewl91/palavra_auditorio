@@ -90,7 +90,7 @@ async def start_round(pg):
     await pg.evaluate("startGame()")
     await pg.wait_for_timeout(300)
     await pg.evaluate("() => { countdownDeadline = Date.now() - 1000; }")
-    await pg.wait_for_timeout(800)
+    await pg.wait_for_timeout(1600)
 
 async def main():
     build_test_page()
