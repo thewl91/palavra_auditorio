@@ -51,6 +51,9 @@ MEASURE_JS = """() => {
 }"""
 
 def build_test_page():
+    qr_js = os.path.join(STAGING, 'qrcode.min.js')
+    if not os.path.exists(qr_js):
+        urllib.request.urlretrieve('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', qr_js)
     cli = '/tmp/tailwindcss'
     if not os.path.exists(cli):
         urllib.request.urlretrieve('https://github.com/tailwindlabs/tailwindcss/releases/download/v3.4.17/tailwindcss-linux-x64', cli)
@@ -65,7 +68,13 @@ def build_test_page():
     h = h.replace('<script src="https://cdn.tailwindcss.com"></script>',
                   '<link rel="stylesheet" href="tailwind-built.css">')
     assert 'tailwind-built.css' in h, 'FALHOU: nao gerou index-test.html'
-    open(os.path.join(STAGING, 'index-test.html'), 'w').write(h)
+    # Com a biblioteca do QR local (o CDN nao carrega no sandbox)
+    h_qr = h.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>',
+                     '<script src="qrcode.min.js"></script>')
+    assert 'qrcode.min.js' in h_qr, 'FALHOU: nao trocou o script do QR'
+    open(os.path.join(STAGING, 'index-test.html'), 'w').write(h_qr)
+    # Sem a biblioteca do QR (CDN inacessivel): tem que mostrar o link
+    open(os.path.join(STAGING, 'index-test-noqr.html'), 'w').write(h)
 
 async def open_host(b, w, h):
     pg = await b.new_page(viewport={'width': w, 'height': h})
@@ -102,6 +111,9 @@ async def main():
                 assert st['els']['lobbyBtn']['fitsV'] and st['els']['presenterBox']['fitsV'] and st['els']['footer']['fitsV'], f"FALHOU: lobby cortado em {w}x{h}"
                 turn0 = await pg.evaluate("() => ({b1: document.getElementById('p1-turn-badge').classList.contains('hidden'), b2: document.getElementById('p2-turn-badge').classList.contains('hidden')})")
                 assert turn0['b1'] and turn0['b2'], f'FALHOU: selo SUA VEZ aparecendo na espera em {w}x{h}'
+                qr = await pg.evaluate("() => ({has: !!document.querySelector('#lobby-qrcode canvas, #lobby-qrcode img'), link: document.getElementById('presenter-link-text').textContent})")
+                print(f'QR {w}x{h}:', qr)
+                assert qr['has'] and 'papel=apresentador' in qr['link'], f'FALHOU: QR Code do apresentador nao apareceu em {w}x{h}'
                 await start_round(pg)
                 st = await pg.evaluate(MEASURE_JS)
                 print(f'palavra {w}x{h}:', json.dumps(st))
@@ -158,13 +170,26 @@ async def main():
             assert st['scrollH'] >= st['els']['keyboard']['bottom'], 'FALHOU: teclado fora de alcance no celular do apresentador'
             assert st['els']['keyboard']['right'] <= 390 + 1, 'FALHOU: teclado passa da tela'
             await pg.close()
+            # Sem a biblioteca do QR (CDN inacessivel): o link aparece no lugar
+            pg = await b.new_page(viewport={'width': 1280, 'height': 720})
+            pg.on('pageerror', lambda e: errors.append('sem-qr:' + str(e)))
+            await pg.add_init_script(FAKE)
+            await pg.add_init_script(SEED)
+            await pg.goto('http://127.0.0.1:8942/index-test-noqr.html', wait_until='domcontentloaded')
+            await pg.wait_for_timeout(2000)
+            await pg.evaluate("startAsHost()")
+            await pg.wait_for_timeout(800)
+            qr = await pg.evaluate("() => ({has: !!document.querySelector('#lobby-qrcode canvas, #lobby-qrcode img'), texto: document.getElementById('lobby-qrcode').textContent})")
+            print('QR fallback (sem biblioteca):', qr)
+            assert not qr['has'] and 'papel=apresentador' in qr['texto'], 'FALHOU: sem a biblioteca, o link nao apareceu no lugar do QR'
+            await pg.close()
             print('ERROS JS:', errors)
             assert not errors, f'FALHOU: erros JS: {errors}'
             print('palavra-test3 OK')
             await b.close()
     finally:
         server.terminate()
-        for f in ['index-test.html', 'tailwind-built.css']:
+        for f in ['index-test.html', 'index-test-noqr.html', 'tailwind-built.css', 'qrcode.min.js']:
             try: os.remove(os.path.join(STAGING, f))
             except OSError: pass
 

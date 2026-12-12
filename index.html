@@ -9,6 +9,8 @@
   <!-- Firebase Realtime Database (projeto golagolwl — mesmo do Game Show) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+  <!-- QRCode.js para o QR Code do celular do apresentador na tela de espera -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <!-- Fonte Google Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -122,13 +124,15 @@
     body.tv-fit #stage-mode-badge { font-size: 0.75rem !important; padding: 0.25rem 0.5rem !important; }
     body.tv-fit #stage-word-counter { font-size: 0.75rem !important; }
     body.tv-fit #role-badge { font-size: 0.65rem !important; padding: 0.25rem 0.5rem !important; }
-    /* Espera: logo e título encolhem para o botão COMEÇAR e a caixa do
-       apresentador caberem na tela junto com o placar e o rodapé */
-    body.tv-fit #stage-lobby-panel { gap: 0.5rem !important; }
-    body.tv-fit #stage-lobby-panel > div:first-child { width: 4.5rem !important; height: 4.5rem !important; }
-    body.tv-fit #stage-lobby-panel > div:nth-child(2) { font-size: clamp(1.5rem, 4.5vh, 2.25rem) !important; }
+    /* Espera: logo e título encolhem e o QR fica ao lado, para o botão
+       COMEÇAR e a caixa do apresentador caberem na tela junto com o
+       placar e o rodapé */
+    body.tv-fit .lobby-intro > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem !important; }
+    body.tv-fit #lobby-logo { width: 4.5rem !important; height: 4.5rem !important; }
+    body.tv-fit #lobby-title { font-size: clamp(1.5rem, 4.5vh, 2.25rem) !important; }
     body.tv-fit #stage-lobby-panel button { padding-top: 0.625rem !important; padding-bottom: 0.625rem !important; }
-    body.tv-fit #lobby-presenter-box { padding: 0.5rem 0.75rem !important; }
+    body.tv-fit #lobby-presenter-box { padding: 0.75rem !important; }
+    body.tv-fit #lobby-qrcode img, body.tv-fit #lobby-qrcode canvas { width: 145px !important; height: 145px !important; }
     /* Palavra em jogo: dica, banner da vez e letras tentadas encolhem */
     body.tv-fit #stage-word-panel { gap: 0.5rem !important; }
     body.tv-fit #stage-word-panel > div:first-child { padding: 0.5rem 1rem !important; }
@@ -154,13 +158,14 @@
       body.tv-fit #p1-avatar, body.tv-fit #p2-avatar { font-size: 1.25rem !important; padding: 0.125rem !important; }
       body.tv-fit #p1-name-display, body.tv-fit #p2-name-display { font-size: 1rem !important; }
       body.tv-fit #p1-score-display, body.tv-fit #p2-score-display { font-size: 1.5rem !important; }
-      body.tv-fit #stage-lobby-panel { gap: 0.25rem !important; }
-      body.tv-fit #stage-lobby-panel > div:first-child { width: 3rem !important; height: 3rem !important; }
-      body.tv-fit #stage-lobby-panel > div:nth-child(2) { font-size: clamp(1.25rem, 4vh, 1.75rem) !important; }
-      body.tv-fit #stage-lobby-panel > :nth-child(3) { font-size: 0.8rem !important; }
-      body.tv-fit #stage-lobby-panel > :nth-child(4) { font-size: 0.75rem !important; line-height: 1.3 !important; }
+      body.tv-fit .lobby-intro > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem !important; }
+      body.tv-fit #lobby-logo { width: 3rem !important; height: 3rem !important; }
+      body.tv-fit #lobby-title { font-size: clamp(1.25rem, 4vh, 1.75rem) !important; }
+      body.tv-fit #lobby-welcome { font-size: 0.8rem !important; }
+      body.tv-fit #lobby-desc { font-size: 0.75rem !important; line-height: 1.3 !important; }
       body.tv-fit #stage-lobby-panel button { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
-      body.tv-fit #lobby-presenter-box { padding: 0.25rem 0.5rem !important; }
+      body.tv-fit #lobby-presenter-box { padding: 0.5rem !important; }
+      body.tv-fit #lobby-qrcode img, body.tv-fit #lobby-qrcode canvas { width: 110px !important; height: 110px !important; }
       body.tv-fit #presenter-link-text { font-size: 0.7rem !important; }
       body.tv-fit #lobby-presenter-box button { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; margin-top: 0.25rem !important; }
       body.tv-fit #stage-word-panel { gap: 0.375rem !important; }
@@ -308,7 +313,7 @@
           <div class="flex items-center gap-3">
             <div class="wl-logo-bg w-8 h-8 sm:w-9 sm:h-9 rounded-lg shrink-0 border border-yellow-400/40" title="QUAL É A PALAVRA?"></div>
             <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0" title="Conectando..."></span>
-            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 20:54</span>
+            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 22:31</span>
             <span id="stage-mode-badge" class="bg-yellow-500 text-black font-black px-3.5 py-1 rounded-xl text-xs sm:text-sm uppercase tracking-wider">🔤 QUAL É A PALAVRA?</span>
             <span id="stage-word-counter" class="text-purple-200 font-bold text-xs sm:text-base">Banco: 22 palavras</span>
           </div>
@@ -319,18 +324,24 @@
 
         <div id="stage-content-area" class="flex-1 flex flex-col justify-center py-4 sm:py-6">
           <!-- TELA DE ESPERA -->
-          <div id="stage-lobby-panel" class="text-center space-y-4 sm:space-y-5">
-            <div class="wl-logo-bg wl-logo-float w-24 h-24 sm:w-32 sm:h-32 rounded-3xl mx-auto shadow-2xl border-2 border-yellow-400/40"></div>
-            <div class="text-4xl sm:text-6xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-600">QUAL É A PALAVRA?</div>
-            <p class="text-purple-200 text-sm sm:text-lg font-bold">Bem-vindos! 🎪</p>
-            <p class="text-purple-300 text-xs sm:text-sm max-w-xl mx-auto">A dica aparece na tela e a palavra fica escondida nos quadradinhos. Quem apertar o botão primeiro responde a letra — e quem adivinhar a palavra inteira ganha a rodada!</p>
-            <div>
-              <button onclick="startGame()" class="gold-gradient text-black font-black py-3.5 px-8 rounded-2xl text-base sm:text-lg shadow-xl hover:brightness-110 active:scale-95 transition">▶️ COMEÇAR O JOGO</button>
-            </div>
-            <div id="lobby-presenter-box" class="bg-black/50 border border-purple-500/40 rounded-2xl p-3 max-w-md mx-auto">
-              <div class="text-[11px] font-bold text-purple-300 uppercase">Celular do apresentador:</div>
-              <div id="presenter-link-text" class="text-xs sm:text-sm font-bold text-yellow-300 break-all select-all">https://thewl91.github.io/palavra_auditorio/?papel=apresentador</div>
-              <button onclick="copyShareLink()" class="mt-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 rounded-xl text-xs">🔗 Copiar link do apresentador</button>
+          <div id="stage-lobby-panel" class="text-center">
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-10">
+              <div class="lobby-intro space-y-3 sm:space-y-4">
+                <div id="lobby-logo" class="wl-logo-bg wl-logo-float w-24 h-24 sm:w-32 sm:h-32 rounded-3xl mx-auto shadow-2xl border-2 border-yellow-400/40"></div>
+                <div id="lobby-title" class="text-4xl sm:text-6xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-600">QUAL É A PALAVRA?</div>
+                <p id="lobby-welcome" class="text-purple-200 text-sm sm:text-lg font-bold">Bem-vindos! 🎪</p>
+                <p id="lobby-desc" class="text-purple-300 text-xs sm:text-sm max-w-xl mx-auto">A dica aparece na tela e a palavra fica escondida nos quadradinhos. Quem apertar o botão primeiro responde a letra — e quem adivinhar a palavra inteira ganha a rodada!</p>
+                <div>
+                  <button onclick="startGame()" class="gold-gradient text-black font-black py-3.5 px-8 rounded-2xl text-base sm:text-lg shadow-xl hover:brightness-110 active:scale-95 transition">▶️ COMEÇAR O JOGO</button>
+                </div>
+              </div>
+              <!-- QR Code para o apresentador entrar pelo celular -->
+              <div id="lobby-presenter-box" class="inline-flex flex-col items-center bg-white/95 text-black p-4 rounded-2xl shadow-xl shrink-0">
+                <div id="lobby-qrcode"></div>
+                <span class="text-xs font-black mt-2 uppercase tracking-wider text-purple-950">📱 Escaneie no celular do apresentador</span>
+                <span id="presenter-link-text" class="text-[11px] font-bold text-purple-700 break-all select-all max-w-[220px]">https://thewl91.github.io/palavra_auditorio/?papel=apresentador</span>
+                <button onclick="copyShareLink()" class="mt-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 rounded-xl text-xs">🔗 Copiar link do apresentador</button>
+              </div>
             </div>
           </div>
 
@@ -445,11 +456,15 @@
               <input id="guess-input" type="text" placeholder="Digite a palavra que o jogador disse..." autocomplete="off" class="flex-1 bg-black/70 border border-purple-500/50 rounded-xl px-3 py-2.5 text-sm text-white font-bold uppercase" />
               <button onclick="confirmGuess()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-4 py-2.5 rounded-xl text-sm whitespace-nowrap">Conferir</button>
             </div>
+            <div id="guess-quick-row" class="hidden grid grid-cols-2 gap-2">
+              <button onclick="judgeGuessQuick(true)" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-xl text-sm">✅ Acertou a palavra!</button>
+              <button onclick="judgeGuessQuick(false)" class="bg-red-700 hover:bg-red-600 text-white font-black py-3 rounded-xl text-sm">❌ Errou (−20)</button>
+            </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="focusGuessInput()" class="bg-yellow-500 hover:bg-yellow-400 text-black font-black px-3 py-2 rounded-xl text-xs">🎯 Adivinhar a palavra</button>
               <button id="cancel-guess-btn" onclick="cancelGuess()" class="hidden bg-gray-800 hover:bg-gray-700 text-white font-bold px-3 py-2 rounded-xl text-xs">✖ Cancelar palpite</button>
             </div>
-            <p class="text-[11px] text-purple-300">O palpite só vale quando um jogador apertou o botão para adivinhar. Palavra certa ganha a rodada na hora (+10 por letra); palavra errada tira 20 pontos.</p>
+            <p class="text-[11px] text-purple-300">O palpite só vale quando um jogador apertou o botão para adivinhar. Quando ele falar a palavra, é só tocar em ✅ Acertou ou ❌ Errou — ou digitar a palavra e tocar em Conferir. Palavra certa ganha a rodada na hora (+10 por letra); palavra errada tira 20 pontos.</p>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
@@ -778,8 +793,22 @@
     function applyRemoteState(st) {
       const role = appState.role;
       appState = Object.assign({}, appState, st, { role });
+      // O Firebase NÃO guarda null nem lista vazia: quando um campo volta
+      // a ser null/[] no palco, ele some do estado gravado. Sem zerar
+      // aqui, o celular fica com os valores da rodada anterior (letras
+      // marcadas no teclado, "Botão acionado" preso, vez errada...).
+      if (!('triedLetters' in st)) appState.triedLetters = [];
+      if (!('revealed' in st)) appState.revealed = [];
+      if (!('playedIndices' in st)) appState.playedIndices = [];
+      if (!('bank' in st)) appState.bank = [];
+      if (!('buzzedPlayer' in st)) appState.buzzedPlayer = null;
+      if (!('turnPlayer' in st)) appState.turnPlayer = null;
+      if (!('lastFlash' in st)) appState.lastFlash = null;
+      if (!('roundWinner' in st)) appState.roundWinner = null;
+      if (!('countdown' in st)) appState.countdown = null;
+      if (!('buzzTimeLeft' in st)) appState.buzzTimeLeft = null;
       if (!appState.players) appState.players = { 1: { name: 'Jogador 1', avatar: '🦁', score: 0 }, 2: { name: 'Jogador 2', avatar: '🦈', score: 0 } };
-      if (!Array.isArray(appState.bank)) appState.bank = JSON.parse(JSON.stringify(DEFAULT_BANK));
+      if (!Array.isArray(appState.bank)) appState.bank = [];
       if (!Array.isArray(appState.playedIndices)) appState.playedIndices = [];
       if (!Array.isArray(appState.revealed)) appState.revealed = [];
       if (!Array.isArray(appState.triedLetters)) appState.triedLetters = [];
@@ -910,6 +939,7 @@
       document.getElementById('input-p2-name').value = appState.players[2].name;
       document.getElementById('input-p2-avatar').value = appState.players[2].avatar;
 
+      generatePresenterQr();
       renderAllUI();
     }
 
@@ -948,8 +978,37 @@
       if (label) label.textContent = text;
     }
 
+    function presenterUrl() {
+      return location.origin + location.pathname + '?papel=apresentador';
+    }
+
+    // QR Code na tela de espera: o apresentador escaneia com o celular
+    // e entra direto no controle, sem digitar o link.
+    function generatePresenterQr() {
+      const url = presenterUrl();
+      const linkText = document.getElementById('presenter-link-text');
+      if (linkText) linkText.textContent = url;
+      const qrEl = document.getElementById('lobby-qrcode');
+      if (!qrEl) return;
+      qrEl.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrEl, {
+          text: url,
+          width: 145,
+          height: 145,
+          colorDark: '#0f0722',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } else {
+        // Sem a biblioteca do QR (ex.: TV sem acesso ao CDN): mostra o
+        // link para digitar no celular, em vez de um quadrado vazio.
+        qrEl.innerHTML = '<div class="text-xs font-bold text-purple-950 break-all max-w-[220px]">' + url + '</div>';
+      }
+    }
+
     function copyShareLink() {
-      const link = location.origin + location.pathname + '?papel=apresentador';
+      const link = presenterUrl();
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(link).then(() => showToast('Link do apresentador copiado!', 'success'));
       } else {
@@ -1032,6 +1091,7 @@
     function startGame() {
       if (appState.role === 'presenter') { sendActionToHost({ type: 'START_GAME' }); return; }
       if (appState.mode === 'playing') return;
+      if (appState.countdown != null) return; // toque duplo não reinicia a contagem
       if (!appState.bank.length) { showToast('Cadastre palavras primeiro na aba Banco!', 'error'); return; }
       startGameCountdown();
     }
@@ -1075,7 +1135,7 @@
       // O botão só vale durante a rodada, depois da contagem.
       if (appState.mode !== 'playing') return;
       if (appState.countdown != null) return;
-      if (appState.buzzedPlayer !== null) return; // já tem alguém na vez
+      if (appState.phase === 'guess') return; // já tem alguém adivinhando
       if (appState.phase === 'roundover') return;
       unlockAudioContext();
       appState.buzzedPlayer = playerNum;
@@ -1169,16 +1229,34 @@
         // Palavra certa: ganha a rodada na hora + bônus de 10 por letra.
         winRound(guesser, 'guess');
       } else {
-        appState.players[guesser].score -= 20;
-        playSound('wrong');
-        appState.lastFlash = { kind: 'guess-bad', player: guesser, text: 'PALAVRA ERRADA! −20', sub: `"${guess}" não é a palavra`, at: Date.now() };
-        // Palavra errada: a vez da próxima letra passa para o outro jogador.
-        appState.buzzedPlayer = null;
-        appState.turnPlayer = guesser === 1 ? 2 : 1;
-        appState.phase = 'letter';
-        broadcastState();
-        renderAllUI();
+        punishWrongGuess(guesser, `"${guess}" não é a palavra`);
       }
+    }
+
+    // Palpite julgado sem digitar: o jogador fala a palavra e o
+    // apresentador só toca em ✅ Acertou ou ❌ Errou.
+    function judgeGuessQuick(acertou) {
+      if (appState.role === 'presenter') { sendActionToHost({ type: 'GUESS_JUDGE', acertou: !!acertou }); return; }
+      if (appState.mode !== 'playing' || appState.phase !== 'guess') return;
+      const guesser = appState.buzzedPlayer;
+      if (!guesser) return;
+      if (acertou) {
+        winRound(guesser, 'guess');
+      } else {
+        punishWrongGuess(guesser, 'Não é a palavra da rodada');
+      }
+    }
+
+    function punishWrongGuess(guesser, sub) {
+      appState.players[guesser].score -= 20;
+      playSound('wrong');
+      appState.lastFlash = { kind: 'guess-bad', player: guesser, text: 'PALAVRA ERRADA! −20', sub, at: Date.now() };
+      // Palavra errada: a vez da próxima letra passa para o outro jogador.
+      appState.buzzedPlayer = null;
+      appState.turnPlayer = guesser === 1 ? 2 : 1;
+      appState.phase = 'letter';
+      broadcastState();
+      renderAllUI();
     }
 
     function confirmGuess() {
@@ -1218,8 +1296,13 @@
       renderAllUI();
     }
 
+    let lastNextWordAt = 0;
     function nextWord() {
       if (appState.role === 'presenter') { sendActionToHost({ type: 'NEXT_WORD' }); return; }
+      // Toque duplo em "Próxima palavra" não pula duas palavras.
+      if (Date.now() - lastNextWordAt < 900) return;
+      lastNextWordAt = Date.now();
+      stopCountdown(); // se estava contando, a contagem não sorteia outra depois
       drawWord(); // mantém o placar; sorteia outra palavra
     }
 
@@ -1386,6 +1469,9 @@
           break;
         case 'GUESS_WORD':
           judgeGuess(cmd.word);
+          break;
+        case 'GUESS_JUDGE':
+          judgeGuessQuick(cmd.acertou);
           break;
         case 'CANCEL_GUESS':
           cancelGuess();
@@ -1746,7 +1832,7 @@
           document.getElementById('presenter-buzzed-player-name').textContent = `${pObj.avatar} ${pObj.name}`;
           document.getElementById('presenter-buzzed-player-action').textContent =
             appState.phase === 'guess'
-              ? 'Ele(a) quer adivinhar a palavra — toque em 🎯 Adivinhar a palavra e digite o que ele(a) disser.'
+              ? 'Ele(a) quer adivinhar a palavra — quando ele(a) falar, toque em ✅ Acertou ou ❌ Errou (ou digite a palavra e toque em Conferir).'
               : 'Ele(a) responde a letra — toque na letra que ele(a) disser no teclado abaixo.';
         }
       }
@@ -1767,8 +1853,13 @@
       renderBankList();
       const cancelBtn = document.getElementById('cancel-guess-btn');
       if (cancelBtn) cancelBtn.classList.toggle('hidden', appState.phase !== 'guess');
+      const quickRow = document.getElementById('guess-quick-row');
+      if (quickRow) quickRow.classList.toggle('hidden', appState.phase !== 'guess');
       const guessInput = document.getElementById('guess-input');
-      if (guessInput) guessInput.disabled = appState.phase !== 'guess';
+      if (guessInput) {
+        guessInput.disabled = appState.phase !== 'guess';
+        if (appState.phase !== 'guess') guessInput.value = '';
+      }
       const bankBadge = document.getElementById('bank-count-badge');
       if (bankBadge) bankBadge.textContent = `${appState.bank.length} palavra(s)`;
     }
