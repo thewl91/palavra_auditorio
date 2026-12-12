@@ -68,6 +68,24 @@
       border-color: #facc15 !important;
       animation: turnPulse 0.9s ease-in-out infinite alternate;
     }
+    /* Palpite da palavra inteira: destaque máximo enquanto o jogador não
+       fala — cartão com brilho forte e rápido, selo maior e banner na cor
+       do jogador pulsando (não some como o flash de 2s) */
+    @keyframes guessPulse {
+      from { box-shadow: 0 0 18px rgba(250, 204, 21, 0.55); }
+      to { box-shadow: 0 0 60px rgba(250, 204, 21, 1); }
+    }
+    #card-player-1.turn-guess, #card-player-2.turn-guess {
+      border-color: #facc15 !important;
+      border-width: 4px !important;
+      animation: guessPulse 0.45s ease-in-out infinite alternate;
+    }
+    .turn-badge-guess { font-size: 0.85rem !important; padding: 0.25rem 0.6rem !important; }
+    #turn-banner.banner-p1 { background: linear-gradient(90deg, #991b1b, #dc2626, #991b1b) !important; border-color: #fca5a5 !important; }
+    #turn-banner.banner-p2 { background: linear-gradient(90deg, #1e3a8a, #2563eb, #1e3a8a) !important; border-color: #93c5fd !important; }
+    #turn-banner.banner-p1 #turn-banner-text, #turn-banner.banner-p2 #turn-banner-text { color: #ffffff !important; }
+    #turn-banner.banner-guess { animation: buzzPop 0.55s ease-in-out infinite alternate; }
+    body.tv-fit #turn-banner.banner-guess #turn-banner-text { font-size: clamp(1.25rem, 3.6vh, 2rem) !important; }
     /* Faixa de quem apertou no topo do palco (não cobre a pergunta) */
     .buzz-overlay-pop {
       animation: buzzPop 0.9s ease-in-out infinite alternate;
@@ -171,6 +189,7 @@
       body.tv-fit #stage-word-panel { gap: 0.375rem !important; }
       body.tv-fit #tv-hint-text { font-size: clamp(1.1rem, 3vh, 1.5rem) !important; }
       body.tv-fit #turn-banner-text { font-size: 1rem !important; }
+      body.tv-fit #turn-banner.banner-guess #turn-banner-text { font-size: 1.15rem !important; }
       body.tv-fit #stage-roundover-panel > div:first-child { font-size: 2rem !important; }
       body.tv-fit #roundover-title, body.tv-fit #roundover-word { font-size: clamp(1.25rem, 4vh, 1.75rem) !important; }
       body.tv-fit #stage-roundover-panel .grid > div { padding: 0.375rem 0.5rem !important; }
@@ -313,7 +332,7 @@
           <div class="flex items-center gap-3">
             <div class="wl-logo-bg w-8 h-8 sm:w-9 sm:h-9 rounded-lg shrink-0 border border-yellow-400/40" title="QUAL É A PALAVRA?"></div>
             <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0" title="Conectando..."></span>
-            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 22:46</span>
+            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 22:53</span>
             <span id="stage-mode-badge" class="bg-yellow-500 text-black font-black px-3.5 py-1 rounded-xl text-xs sm:text-sm uppercase tracking-wider">🔤 QUAL É A PALAVRA?</span>
             <span id="stage-word-counter" class="text-purple-200 font-bold text-xs sm:text-base">Banco: 22 palavras</span>
           </div>
@@ -1741,10 +1760,17 @@
         : null;
       const badge1 = document.getElementById('p1-turn-badge');
       const badge2 = document.getElementById('p2-turn-badge');
+      const guessing = appState.mode === 'playing' && appState.phase === 'guess';
+      badge1.textContent = guessing ? '🎯 ADIVINHANDO!' : '✏️ Sua vez!';
+      badge2.textContent = guessing ? '🎯 ADIVINHANDO!' : '✏️ Sua vez!';
+      badge1.classList.toggle('turn-badge-guess', guessing);
+      badge2.classList.toggle('turn-badge-guess', guessing);
       badge1.classList.toggle('hidden', turnPlayer !== 1);
       badge2.classList.toggle('hidden', turnPlayer !== 2);
       card1.classList.toggle('turn-active', turnPlayer === 1);
       card2.classList.toggle('turn-active', turnPlayer === 2);
+      card1.classList.toggle('turn-guess', guessing && turnPlayer === 1);
+      card2.classList.toggle('turn-guess', guessing && turnPlayer === 2);
 
       // 2. Flash de quem apertou o botão (some sozinho, ~2s)
       const flash = document.getElementById('stage-buzz-flash');
@@ -1974,8 +2000,12 @@
 
     function renderTurnBanner() {
       const el = document.getElementById('turn-banner-text');
-      if (!el) return;
+      const banner = document.getElementById('turn-banner');
+      if (!el || !banner) return;
       if (appState.mode !== 'playing') return;
+      // Banner na cor de quem tem a vez; no palpite da palavra inteira,
+      // ele pulsa e fica na tela até o apresentador julgar.
+      banner.classList.remove('banner-p1', 'banner-p2', 'banner-guess');
       if (appState.phase === 'waitBuzz') {
         if (appState.buzzTimeLeft != null && appState.buzzTimeLeft > 0) {
           el.textContent = `🔔 Apertem os botões! Quem apertar começa — ${appState.buzzTimeLeft}s!`;
@@ -1985,9 +2015,11 @@
           el.textContent = '🔔 Apertem os botões! Quem apertar responde a primeira letra!';
         }
       } else if (appState.phase === 'guess' && appState.buzzedPlayer) {
-        el.textContent = `🎯 ${appState.players[appState.buzzedPlayer].name} quer adivinhar a palavra!`;
+        banner.classList.add(appState.buzzedPlayer === 1 ? 'banner-p1' : 'banner-p2', 'banner-guess');
+        el.textContent = `🎯 ${appState.players[appState.buzzedPlayer].name.toUpperCase()} QUER ADIVINHAR A PALAVRA!`;
       } else if (appState.phase === 'letter' && appState.turnPlayer) {
-        el.textContent = `✏️ Vez de ${appState.players[appState.turnPlayer].name} — diga uma letra!`;
+        banner.classList.add(appState.turnPlayer === 1 ? 'banner-p1' : 'banner-p2');
+        el.textContent = `✏️ VEZ DE ${appState.players[appState.turnPlayer].name.toUpperCase()} — DIGA UMA LETRA!`;
       }
     }
 

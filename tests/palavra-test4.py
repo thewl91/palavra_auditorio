@@ -111,6 +111,18 @@ async def main():
             quick_visible = await cel.evaluate("() => !document.getElementById('guess-quick-row').classList.contains('hidden')")
             print('3 botoes rapidos visiveis:', quick_visible)
             assert quick_visible, 'FALHOU: botoes Acertou/Errou nao apareceram no palpite'
+            destaque = await tv.evaluate("""() => {
+              const banner = document.getElementById('turn-banner');
+              return {
+                classes: banner.className,
+                texto: document.getElementById('turn-banner-text').textContent,
+                selo: document.getElementById('p2-turn-badge').textContent,
+                cartao: document.getElementById('card-player-2').classList.contains('turn-guess')
+              };
+            }""")
+            print('3 destaque do palpite na TV:', destaque)
+            assert 'banner-p2' in destaque['classes'] and 'banner-guess' in destaque['classes'], 'FALHOU: banner do palpite sem destaque'
+            assert 'ADIVINHAR A PALAVRA' in destaque['texto'] and 'ADIVINHANDO' in destaque['selo'] and destaque['cartao'], 'FALHOU: destaque do palpite incompleto'
             await cel.evaluate("judgeGuessQuick(true)")
             await send_cel_cmd_to_tv()
             est = await tv_estado()

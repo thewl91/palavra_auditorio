@@ -125,13 +125,32 @@ async def main():
                 await pg.wait_for_timeout(400)
                 turn1 = await pg.evaluate("() => ({b1: !document.getElementById('p1-turn-badge').classList.contains('hidden'), b2: !document.getElementById('p2-turn-badge').classList.contains('hidden'), c1: document.getElementById('card-player-1').classList.contains('turn-active'), banner: document.getElementById('turn-banner-text').textContent})")
                 print(f'vez J1 {w}x{h}:', turn1)
-                assert turn1['b1'] and not turn1['b2'] and turn1['c1'] and 'Vez de Jogador 1' in turn1['banner'], f"FALHOU: vez de J1 nao apareceu no cartao em {w}x{h}"
+                assert turn1['b1'] and not turn1['b2'] and turn1['c1'] and 'VEZ DE JOGADOR 1' in turn1['banner'], f"FALHOU: vez de J1 nao apareceu no cartao em {w}x{h}"
                 # Letra certa A -> vez passa ao J2
                 await pg.evaluate("judgeLetter('A')")
                 await pg.wait_for_timeout(400)
                 turn2 = await pg.evaluate("() => ({b1: !document.getElementById('p1-turn-badge').classList.contains('hidden'), b2: !document.getElementById('p2-turn-badge').classList.contains('hidden'), c2: document.getElementById('card-player-2').classList.contains('turn-active')})")
                 print(f'vez J2 {w}x{h}:', turn2)
                 assert turn2['b2'] and not turn2['b1'] and turn2['c2'], f"FALHOU: vez nao passou para o J2 em {w}x{h}"
+                # J2 aperta para adivinhar a palavra inteira: destaque maximo
+                # (banner na cor dele pulsando + selo ADIVINHANDO) e cabe na tela
+                await pg.evaluate("triggerBuzzer(2)")
+                await pg.wait_for_timeout(400)
+                guess = await pg.evaluate("""() => {
+                  const banner = document.getElementById('turn-banner');
+                  return {
+                    classes: banner.className,
+                    texto: document.getElementById('turn-banner-text').textContent,
+                    selo: document.getElementById('p2-turn-badge').textContent,
+                    cartao: document.getElementById('card-player-2').classList.contains('turn-guess')
+                  };
+                }""")
+                print(f'palpite J2 {w}x{h}:', guess)
+                assert 'banner-p2' in guess['classes'] and 'banner-guess' in guess['classes'], f"FALHOU: banner do palpite sem destaque em {w}x{h}"
+                assert 'ADIVINHAR A PALAVRA' in guess['texto'] and 'ADIVINHANDO' in guess['selo'] and guess['cartao'], f"FALHOU: destaque do palpite incompleto em {w}x{h}"
+                st = await pg.evaluate(MEASURE_JS)
+                assert not st['hOverflow'] and not st['canScrollY'], f"FALHOU: palpite nao cabe em {w}x{h} (scrollH={st['scrollH']})"
+                assert st['els']['banner']['fitsV'] and st['els']['footer']['fitsV'], f"FALHOU: banner/rodape cortado no palpite em {w}x{h}"
                 await pg.evaluate("revealWord()")
                 await pg.wait_for_timeout(500)
                 st = await pg.evaluate(MEASURE_JS)
