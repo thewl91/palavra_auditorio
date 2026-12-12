@@ -313,7 +313,7 @@
           <div class="flex items-center gap-3">
             <div class="wl-logo-bg w-8 h-8 sm:w-9 sm:h-9 rounded-lg shrink-0 border border-yellow-400/40" title="QUAL É A PALAVRA?"></div>
             <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0" title="Conectando..."></span>
-            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 22:31</span>
+            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v11/12 22:46</span>
             <span id="stage-mode-badge" class="bg-yellow-500 text-black font-black px-3.5 py-1 rounded-xl text-xs sm:text-sm uppercase tracking-wider">🔤 QUAL É A PALAVRA?</span>
             <span id="stage-word-counter" class="text-purple-200 font-bold text-xs sm:text-base">Banco: 22 palavras</span>
           </div>
@@ -579,27 +579,27 @@
     // Banco inicial: pergunta/dica + palavra (sem acento, só A–Z).
     const DEFAULT_BANK = [
       { word: 'GELADEIRA', hint: 'Um item da cozinha?' },
-      { word: 'FOGAO', hint: 'Um item da cozinha?' },
+      { word: 'FOGÃO', hint: 'Um item da cozinha?' },
       { word: 'LIQUIDIFICADOR', hint: 'Um item da cozinha?' },
-      { word: 'MICROONDAS', hint: 'Um item da cozinha?' },
-      { word: 'SOFA', hint: 'Um item da sala?' },
-      { word: 'TELEVISAO', hint: 'Um item da sala?' },
+      { word: 'MICRO-ONDAS', hint: 'Um item da cozinha?' },
+      { word: 'SOFÁ', hint: 'Um item da sala?' },
+      { word: 'TELEVISÃO', hint: 'Um item da sala?' },
       { word: 'ABAJUR', hint: 'Um item da sala?' },
       { word: 'CADERNO', hint: 'Um item da escola?' },
       { word: 'MOCHILA', hint: 'Um item da escola?' },
-      { word: 'LAPIS', hint: 'Um item da escola?' },
+      { word: 'LÁPIS', hint: 'Um item da escola?' },
       { word: 'BANANA', hint: 'Uma fruta?' },
       { word: 'MORANGO', hint: 'Uma fruta?' },
       { word: 'ABACAXI', hint: 'Uma fruta?' },
       { word: 'ELEFANTE', hint: 'Um animal?' },
       { word: 'GIRAFA', hint: 'Um animal?' },
       { word: 'CACHORRO', hint: 'Um animal?' },
-      { word: 'MEDICO', hint: 'Uma profissão?' },
+      { word: 'MÉDICO', hint: 'Uma profissão?' },
       { word: 'PROFESSOR', hint: 'Uma profissão?' },
       { word: 'BOMBEIRO', hint: 'Uma profissão?' },
       { word: 'CHAVE', hint: 'Um objeto do dia a dia?' },
       { word: 'ESPELHO', hint: 'Um objeto do dia a dia?' },
-      { word: 'RELOGIO', hint: 'Um objeto do dia a dia?' },
+      { word: 'RELÓGIO', hint: 'Um objeto do dia a dia?' },
       { word: 'PANELA', hint: 'Um item da cozinha?' },
       { word: 'COLHER', hint: 'Um item da cozinha?' },
       { word: 'GARFO', hint: 'Um item da cozinha?' },
@@ -611,8 +611,8 @@
       { word: 'CAMA', hint: 'Um item do quarto?' },
       { word: 'TRAVESSEIRO', hint: 'Um item do quarto?' },
       { word: 'COBERTOR', hint: 'Um item do quarto?' },
-      { word: 'ARMARIO', hint: 'Um item do quarto?' },
-      { word: 'LAMPADA', hint: 'Um item da casa?' },
+      { word: 'ARMÁRIO', hint: 'Um item do quarto?' },
+      { word: 'LÂMPADA', hint: 'Um item da casa?' },
       { word: 'TAPETE', hint: 'Um item da casa?' },
       { word: 'QUADRO', hint: 'Um item da casa?' },
       { word: 'JANELA', hint: 'Um item da casa?' },
@@ -620,15 +620,15 @@
       { word: 'UVA', hint: 'Uma fruta?' },
       { word: 'MANGA', hint: 'Uma fruta?' },
       { word: 'MELANCIA', hint: 'Uma fruta?' },
-      { word: 'LIMAO', hint: 'Uma fruta?' },
+      { word: 'LIMÃO', hint: 'Uma fruta?' },
       { word: 'GOIABA', hint: 'Uma fruta?' },
-      { word: 'LEAO', hint: 'Um animal?' },
+      { word: 'LEÃO', hint: 'Um animal?' },
       { word: 'TIGRE', hint: 'Um animal?' },
       { word: 'MACACO', hint: 'Um animal?' },
       { word: 'CAVALO', hint: 'Um animal?' },
       { word: 'GALINHA', hint: 'Um animal?' },
       { word: 'PEIXE', hint: 'Um animal?' },
-      { word: 'PASSARO', hint: 'Um animal?' },
+      { word: 'PÁSSARO', hint: 'Um animal?' },
       { word: 'COELHO', hint: 'Um animal?' },
       { word: 'COZINHEIRO', hint: 'Uma profissão?' },
       { word: 'MOTORISTA', hint: 'Uma profissão?' },
@@ -637,23 +637,23 @@
       { word: 'JORNALISTA', hint: 'Uma profissão?' },
       { word: 'CANTOR', hint: 'Uma profissão?' },
       { word: 'BORRACHA', hint: 'Um item da escola?' },
-      { word: 'REGUA', hint: 'Um item da escola?' },
+      { word: 'RÉGUA', hint: 'Um item da escola?' },
       { word: 'TESOURA', hint: 'Um item da escola?' },
       { word: 'LIVRO', hint: 'Um item da escola?' },
       { word: 'BOLO', hint: 'Uma coisa de festa de aniversário?' },
       { word: 'BRIGADEIRO', hint: 'Uma coisa de festa de aniversário?' },
       { word: 'PIPOCA', hint: 'Uma coisa de festa de aniversário?' },
-      { word: 'BALAO', hint: 'Uma coisa de festa de aniversário?' },
+      { word: 'BALÃO', hint: 'Uma coisa de festa de aniversário?' },
       { word: 'PRESENTE', hint: 'Uma coisa de festa de aniversário?' },
       { word: 'CONVITE', hint: 'Uma coisa de festa de aniversário?' },
       { word: 'FLAMENGO', hint: 'Do time do Flamengo?' },
-      { word: 'MARACANA', hint: 'Do time do Flamengo?' },
-      { word: 'RUBRONEGRO', hint: 'Do time do Flamengo?' },
-      { word: 'MENGAO', hint: 'Do time do Flamengo?' },
+      { word: 'MARACANÃ', hint: 'Do time do Flamengo?' },
+      { word: 'RUBRO-NEGRO', hint: 'Do time do Flamengo?' },
+      { word: 'MENGÃO', hint: 'Do time do Flamengo?' },
       { word: 'TAMAGOTCHI', hint: 'Um brinquedo dos anos 90?' },
-      { word: 'IOIO', hint: 'Um brinquedo dos anos 90?' },
-      { word: 'PIAO', hint: 'Um brinquedo dos anos 90?' },
-      { word: 'BAMBOLE', hint: 'Um brinquedo dos anos 90?' },
+      { word: 'IOIÔ', hint: 'Um brinquedo dos anos 90?' },
+      { word: 'PIÃO', hint: 'Um brinquedo dos anos 90?' },
+      { word: 'BAMBOLÊ', hint: 'Um brinquedo dos anos 90?' },
       { word: 'BOLINHA DE GUDE', hint: 'Um brinquedo dos anos 90?' },
       { word: 'ORKUT', hint: 'Uma coisa dos anos 2000?' },
       { word: 'VIDEOGAME', hint: 'Uma coisa dos anos 2000?' },
@@ -662,9 +662,9 @@
       { word: 'CELULAR', hint: 'Um objeto do dia a dia?' },
       { word: 'COMPUTADOR', hint: 'Um objeto do dia a dia?' },
       { word: 'CHAVEIRO', hint: 'Um objeto do dia a dia?' },
-      { word: 'OCULOS', hint: 'Um objeto do dia a dia?' },
+      { word: 'ÓCULOS', hint: 'Um objeto do dia a dia?' },
       { word: 'TELEFONE', hint: 'Um objeto do dia a dia?' },
-      { word: 'RADIO', hint: 'Um objeto do dia a dia?' },
+      { word: 'RÁDIO', hint: 'Um objeto do dia a dia?' },
     ];
 
     let appState = {
@@ -698,9 +698,34 @@
     function normalizeWord(raw) {
       return (raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim();
     }
-    function letterCount(word) { return (word.match(/[A-Z]/g) || []).length; }
+    // Forma de exibição: maiúsculas COM os acentos certinhos do português.
+    function displayWord(raw) {
+      return (raw || '').toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ -]/g, '').replace(/\s+/g, ' ').trim();
+    }
+    // Letra base sem acento: tocar em "A" no teclado revela A, Á, À, Â e Ã;
+    // tocar em "C" revela C e Ç (e assim por diante).
+    function baseLetter(ch) {
+      return ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    function letterCount(word) { return word.split('').filter(ch => ch !== ' ' && ch !== '-').length; }
     function wordComplete() {
-      return appState.word.split('').every((ch, i) => ch === ' ' || appState.revealed[i]);
+      return appState.word.split('').every((ch, i) => ch === ' ' || ch === '-' || appState.revealed[i]);
+    }
+    // Bancos salvos antes dos acentos (estado/localStorage) ganham a forma
+    // certa automaticamente; palavras que o apresentador cadastrou ficam
+    // como ele escreveu.
+    const ACCENT_FIX = {
+      'FOGAO': 'FOGÃO', 'MICROONDAS': 'MICRO-ONDAS', 'SOFA': 'SOFÁ', 'TELEVISAO': 'TELEVISÃO',
+      'LAPIS': 'LÁPIS', 'MEDICO': 'MÉDICO', 'RELOGIO': 'RELÓGIO', 'ARMARIO': 'ARMÁRIO',
+      'LAMPADA': 'LÂMPADA', 'LIMAO': 'LIMÃO', 'LEAO': 'LEÃO', 'PASSARO': 'PÁSSARO',
+      'REGUA': 'RÉGUA', 'BALAO': 'BALÃO', 'MARACANA': 'MARACANÃ', 'RUBRONEGRO': 'RUBRO-NEGRO',
+      'MENGAO': 'MENGÃO', 'IOIO': 'IOIÔ', 'PIAO': 'PIÃO', 'BAMBOLE': 'BAMBOLÊ',
+      'OCULOS': 'ÓCULOS', 'RADIO': 'RÁDIO'
+    };
+    function fixAccents(word) { return ACCENT_FIX[normalizeWord(word)] || word; }
+    function fixBankAccents(bank) {
+      if (!Array.isArray(bank)) return bank;
+      return bank.map(e => (e && e.word) ? { ...e, word: fixAccents(e.word) } : e);
     }
     function escapeHtml(s) {
       return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -812,6 +837,12 @@
       if (!Array.isArray(appState.playedIndices)) appState.playedIndices = [];
       if (!Array.isArray(appState.revealed)) appState.revealed = [];
       if (!Array.isArray(appState.triedLetters)) appState.triedLetters = [];
+      // Banco salvo antes dos acentos ganha a forma certa (FOGAO -> FOGÃO)
+      appState.bank = fixBankAccents(appState.bank);
+      if (appState.word) {
+        const fixedWord = fixAccents(appState.word);
+        if (fixedWord.length === appState.word.length) appState.word = fixedWord;
+      }
       // Se a TV recarregar no meio da janela de aperto, retoma o timer
       // com os segundos que faltavam (só o palco roda o relógio).
       if (role === 'host' && appState.mode === 'playing' && appState.phase === 'waitBuzz'
@@ -855,7 +886,7 @@
         const savedBank = localStorage.getItem('palavra_bank');
         if (savedBank) {
           const bank = JSON.parse(savedBank);
-          if (Array.isArray(bank) && bank.length) appState.bank = bank;
+          if (Array.isArray(bank) && bank.length) appState.bank = fixBankAccents(bank);
         }
       } catch (e) {}
     }
@@ -1116,7 +1147,7 @@
       appState.currentIndex = idx;
       appState.hint = entry.hint;
       appState.word = entry.word;
-      appState.revealed = entry.word.split('').map(ch => ch === ' ');
+      appState.revealed = entry.word.split('').map(ch => ch === ' ' || ch === '-');
       appState.triedLetters = [];
       appState.buzzedPlayer = null;
       appState.turnPlayer = null;
@@ -1165,7 +1196,7 @@
       if (!/^[A-Z]$/.test(letter)) return;
       if (appState.triedLetters.some(t => t.l === letter)) { showToast('Essa letra já foi tentada!', 'info'); return; }
       const positions = [];
-      appState.word.split('').forEach((ch, i) => { if (ch === letter) positions.push(i); });
+      appState.word.split('').forEach((ch, i) => { if (baseLetter(ch) === letter) positions.push(i); });
       if (positions.length) {
         // Letra certa: revela TODAS as ocorrências, +10 por ocorrência.
         positions.forEach(i => { appState.revealed[i] = true; });
@@ -1225,7 +1256,9 @@
       if (!guesser) return;
       const guess = normalizeWord(rawWord);
       if (!guess) { showToast('Digite a palavra que o jogador disse!', 'error'); return; }
-      if (guess === appState.word) {
+      // Compara sem acento e sem espaço: "fogao", "FOGÃO" e "rubro negro"
+      // valem igual.
+      if (guess.replace(/ /g, '') === normalizeWord(appState.word).replace(/ /g, '')) {
         // Palavra certa: ganha a rodada na hora + bônus de 10 por letra.
         winRound(guesser, 'guess');
       } else {
@@ -1414,10 +1447,10 @@
     // 7. BANCO DE PALAVRAS (cadastro do apresentador)
     // =========================================================================
     function addWordToBank() {
-      const word = normalizeWord(document.getElementById('new-word-input').value);
+      const word = displayWord(document.getElementById('new-word-input').value);
       const hint = (document.getElementById('new-hint-input').value || '').trim();
-      if (!word || !/^[A-Z ]+$/.test(word) || letterCount(word) < 2) {
-        showToast('Palavra inválida: use só letras de A a Z (mínimo 2 letras).', 'error');
+      if (!word || letterCount(word) < 2) {
+        showToast('Palavra inválida: use só letras, com acento se tiver (mínimo 2 letras).', 'error');
         return;
       }
       if (!hint) { showToast('Escreva uma dica para a palavra!', 'error'); return; }
@@ -1875,6 +1908,13 @@
           return;
         }
         const tile = document.createElement('div');
+        if (ch === '-') {
+          // Hífen (RUBRO-NEGRO, MICRO-ONDAS): já nasce visível, sem quadradinho
+          tile.className = 'w-9 h-11 sm:w-12 sm:h-14 md:w-14 md:h-16 flex items-center justify-center text-2xl sm:text-3xl md:text-4xl font-black text-white';
+          tile.textContent = '–';
+          container.appendChild(tile);
+          return;
+        }
         const shown = appState.revealed[i];
         tile.className = 'w-9 h-11 sm:w-12 sm:h-14 md:w-14 md:h-16 rounded-xl border-2 flex items-center justify-center text-2xl sm:text-3xl md:text-4xl font-black ' +
           (shown ? 'bg-yellow-400 border-yellow-300 text-black' : 'bg-black/60 border-purple-500/60 text-transparent');

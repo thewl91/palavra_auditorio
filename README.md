@@ -28,8 +28,8 @@ Jogo de auditório para adivinhar a palavra letra por letra, com botões físico
 ## Cadastro de palavras (apresentador, aba Banco)
 
 - Digite a palavra e a dica, toque em **Adicionar palavra**.
-- Só valem letras de **A a Z** (acentos são removidos sozinhos: `SOFÁ` vira `SOFA`). Espaço dentro da palavra vira intervalo entre os quadradinhos.
-- O banco já vem com 22 palavras (cozinha, sala, escola, frutas, animais, profissões, objetos) e fica salvo no celular do apresentador.
+- Escreva a palavra **com os acentos certinhos** (`FOGÃO`, `SOFÁ`, `LÁPIS`): ela aparece acentuada na TV. O teclado A–Z revela as letras acentuadas junto (tocar em **A** revela A, Á, Â e Ã; tocar em **C** revela C e Ç). Espaço dentro da palavra vira intervalo entre os quadradinhos e hífen já nasce visível (`RUBRO-NEGRO`).
+- O banco já vem com 87 palavras (cozinha, quarto, frutas, animais, profissões, festa, Flamengo, anos 90/2000) e fica salvo no celular do apresentador.
 
 ## Firebase — regras
 
