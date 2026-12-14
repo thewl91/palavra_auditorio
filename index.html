@@ -370,7 +370,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
           <div class="flex items-center gap-3">
             <div class="wl-logo-bg w-8 h-8 sm:w-9 sm:h-9 rounded-lg shrink-0 border border-yellow-400/40" title="QUAL É A PALAVRA?"></div>
             <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse shrink-0" title="Conectando..."></span>
-            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v13/12 20:16</span>
+            <span class="text-[10px] font-bold text-white/30 select-none" title="Versão do programa na TV — me diz esse número se algo parecer desatualizado">v14/12 09:10</span>
             <span id="stage-mode-badge" class="bg-yellow-500 text-black font-black px-3.5 py-1 rounded-xl text-xs sm:text-sm uppercase tracking-wider">🔤 QUAL É A PALAVRA?</span>
             <span id="stage-word-counter" class="text-purple-200 font-bold text-xs sm:text-base">Banco: 22 palavras</span>
           </div>
@@ -1826,8 +1826,22 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
     }
 
     function syncGameSoundMuteButtons() {
-      const label = appState.gameSoundsMuted ? '🔇 Sons do jogo: OFF' : '🔊 Sons do jogo: ON';
-      document.querySelectorAll('.game-sound-mute-btn').forEach((btn) => { btn.textContent = label; });
+      const muted = appState.gameSoundsMuted;
+      const label = muted ? '🔇 Sons do jogo: OFF' : '🔊 Sons do jogo: ON';
+      document.querySelectorAll('.game-sound-mute-btn').forEach((btn) => {
+        btn.textContent = label;
+        // Mudo bem visível (vermelho) pra ninguém apertar sem perceber.
+        btn.style.background = muted ? '#dc2626' : '';
+        btn.style.color = muted ? '#fff' : '';
+        btn.style.borderColor = muted ? '#fca5a5' : '';
+      });
+      const stageBtn = document.getElementById('stage-mute-btn');
+      if (stageBtn) {
+        stageBtn.textContent = muted ? '🔇 Sons: OFF' : '🔊';
+        stageBtn.style.background = muted ? '#dc2626' : '';
+        stageBtn.style.color = muted ? '#fff' : '';
+        stageBtn.style.border = muted ? '2px solid #fca5a5' : '';
+      }
     }
 
     function startFireworks() {
@@ -2268,8 +2282,6 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
         btn.classList.toggle('text-white', !active);
       });
       syncGameSoundMuteButtons();
-      const stageMuteBtn = document.getElementById('stage-mute-btn');
-      if (stageMuteBtn) stageMuteBtn.textContent = appState.gameSoundsMuted ? '🔇' : '🔊';
       checkMatchSounds();
     }
 
